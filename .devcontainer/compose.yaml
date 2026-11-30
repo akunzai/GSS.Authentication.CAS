@@ -20,7 +20,7 @@ services:
       # https://www.keycloak.org/server/reverseproxy
       KC_PROXY_HEADERS: xforwarded
       # https://www.keycloak.org/server/all-config
-      KC_HOSTNAME: auth.dev.local
+      KC_HOSTNAME: auth.dev.localhost
       KC_HTTPS_CERTIFICATE_FILE: /run/secrets/cert.pem
       KC_HTTPS_CERTIFICATE_KEY_FILE: /run/secrets/key.pem
     volumes:
@@ -43,8 +43,12 @@ services:
       - key.pem
     networks:
       default:
+        # Host resolvers and curl 7.85+ send any name ending in .localhost to
+        # loopback and ignore DNS. Port 8443 is published there, so the host
+        # reaches Keycloak. This alias is for resolvers inside other containers.
+        # https://github.com/curl/curl/commit/b5c0fe20e370ea2e5791fce4cedb34a71bc784e5
         aliases:
-          - auth.dev.local
+          - auth.dev.localhost
 
   redis:
     # https://hub.docker.com/_/redis — pin major tag for reproducible CI pulls / cache hits

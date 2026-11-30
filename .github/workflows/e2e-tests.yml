@@ -93,11 +93,6 @@ jobs:
         if: steps.check.outputs.run == 'true'
         uses: actions/checkout@v7
 
-      - name: Set up hosts
-        if: steps.check.outputs.run == 'true'
-        run: |
-          echo "127.0.0.1 auth.dev.local" | sudo tee -a /etc/hosts
-
       - name: Generate self-signed certificates
         if: steps.check.outputs.run == 'true'
         run: |
@@ -108,13 +103,13 @@ jobs:
           openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
             -keyout .devcontainer/.secrets/key.pem \
             -out .devcontainer/.secrets/cert.pem \
-            -subj "/CN=auth.dev.local" \
-            -addext "subjectAltName=DNS:auth.dev.local,DNS:localhost"
+            -subj "/CN=auth.dev.localhost" \
+            -addext "subjectAltName=DNS:auth.dev.localhost,DNS:localhost"
 
           chmod 644 .devcontainer/.secrets/cert.pem
           chmod 644 .devcontainer/.secrets/key.pem
 
-          sudo cp .devcontainer/.secrets/cert.pem /usr/local/share/ca-certificates/auth.dev.local.crt
+          sudo cp .devcontainer/.secrets/cert.pem /usr/local/share/ca-certificates/auth.dev.localhost.crt
           sudo update-ca-certificates
 
       - name: Set up Docker Buildx
@@ -154,7 +149,7 @@ jobs:
         run: |
           echo "Waiting for Keycloak to be ready..."
           for i in {1..36}; do
-            if curl -sf -k https://auth.dev.local:8443/realms/demo/.well-known/openid-configuration > /dev/null; then
+            if curl -sf -k https://auth.dev.localhost:8443/realms/demo/.well-known/openid-configuration > /dev/null; then
               echo "Keycloak is ready!"
               exit 0
             fi

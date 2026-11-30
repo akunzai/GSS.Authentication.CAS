@@ -62,7 +62,7 @@ project at a time, in this order.
 ```sh
 # once per machine, and after a Keycloak image rebuild
 cd .devcontainer && ${CONTAINER_COMPOSE:-podman compose} up -d keycloak redis
-curl -sk -o /dev/null -w '%{http_code}\n' https://auth.dev.local:8443/realms/demo   # want 200
+curl -sk -o /dev/null -w '%{http_code}\n' https://auth.dev.localhost:8443/realms/demo   # want 200
 
 # once per clone
 cd e2e && bun install --frozen-lockfile && bun run playwright install chromium
@@ -87,9 +87,9 @@ cd e2e && bun run test --project=basic
 reference when this drifts.
 
 All five projects pass on macOS arm64 with rootless container engines (such as Podman) and Docker, so a failure
-here is a signal, not an environment quirk. Where a machine lacks a container engine,
-mkcert, or the hosts entry, say the suite did not run rather than claiming
-a pass.
+here is a signal, not an environment quirk. Where a machine lacks a container engine
+or mkcert, say the suite did not run rather than claiming
+a pass. `auth.dev.localhost` needs no `/etc/hosts` entry.
 
 Test credentials come from `.devcontainer/README.md`, and they are fixture
 accounts in a throwaway realm. Real credentials never enter this suite.
@@ -101,10 +101,9 @@ Run once, by a person. The commands above fail until they are done.
 - [ ] Install the toolchain: `mise install` (.NET 11 SDK, the net10.0
       ASP.NET Core runtime, Bun).
 - [ ] Install a container engine (Podman recommended, or Docker) and mkcert, for the Keycloak-backed E2E suite.
-- [ ] Issue the TLS certificate Keycloak mounts:
-      `cd .devcontainer && mkdir -p .secrets && mkcert -cert-file .secrets/cert.pem -key-file .secrets/key.pem auth.dev.local`.
-- [ ] Map the Keycloak hostname:
-      `echo "127.0.0.1 auth.dev.local" | sudo tee -a /etc/hosts`.
+- [ ] Issue the TLS certificate Keycloak mounts, without `sudo`:
+      `cd .devcontainer && mkdir -p .secrets && mkcert -cert-file .secrets/cert.pem -key-file .secrets/key.pem auth.dev.localhost`.
+      Trusting the CA is in `.devcontainer/README.md`. `auth.dev.localhost` needs no `/etc/hosts` entry.
 - [ ] Trust the ASP.NET Core dev certificate: `dotnet dev-certs https --trust`.
 - [ ] For the OWIN targets outside Windows, install Mono. See
       `docs/agents/lessons-learned.md` first; `--filter` does not work

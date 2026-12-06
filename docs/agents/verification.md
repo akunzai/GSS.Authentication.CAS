@@ -49,6 +49,10 @@ build is wrong.
 | OWIN targets (`net48`) | `cd owin && msbuild -noLogo -verbosity:minimal -restore` — Windows + MSBuild only |
 | Browser E2E | See Browser E2E below; the suite needs Keycloak and a sample app already listening |
 
+**A flaky test gets its cause fixed.** A sleep, a retry until green, or a
+skip only hides it. Where the cause cannot be found, delete the test and say
+why in the request, so the gap is on the record rather than in the suite.
+
 A public API change also needs `PublicAPI.Unshipped.txt` updated, per
 target framework for `AspNetCore`; the approval test in the gate fails
 until it is.

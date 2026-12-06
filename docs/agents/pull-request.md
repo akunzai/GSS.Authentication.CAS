@@ -56,6 +56,29 @@ what it does not say.
 you end up attaching. `verification.md`'s capture rules say what that
 means here.
 
+## Risk tier
+
+Every request states its tier in one line, set by what the change
+touches, not by who wrote it, such as `Risk: Low — fixes a typo in
+docs/agents/verification.md`. With one
+maintainer there is no second reviewer to give a higher tier a meaning.
+
+| Tier | The change touches |
+| --- | --- |
+| Low | Documentation or tests only |
+| Medium | Any other behaviour, any always-human path, or what a plain `git revert` would not undo, which also carries Merge confidence |
+
+**Always-human paths**: `.github/workflows/`, `.github/CODEOWNERS`, `.github/SECURITY.md`, and `.github/release-drafter.yml`. A change touching one is
+never Low.
+
+**Enforced by the forge**: nothing yet. `CODEOWNERS` names the maintainer for
+every path, but the default branch's rules block only deletion and
+non-fast-forward pushes, so no review is required. The tier names the risk; it
+does not add a required approval.
+
+An agent's or bot's approval never counts as a person's. On a request an
+agent wrote, the person who directed the agent is its accountable author.
+
 ## Merge confidence
 
 Add this section only when a plain `git revert` would not undo the change or

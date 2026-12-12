@@ -76,13 +76,15 @@ Open in VS Code with the [Dev Containers](https://marketplace.visualstudio.com/i
    | -------------------------- | ------------------------ |
    | `breaking`                 | Breaking API change      |
    | `feature` / `enhancement`  | New functionality        |
-   | `bug` / `fix`              | Bug fix                  |
+   | `bug`                      | Bug fix                  |
    | `dependencies`             | Dependency updates       |
    | `github_actions`           | CI / workflow changes    |
    | `chore` / `refactor`       | Internal cleanup         |
    | `samples`                  | Sample apps only         |
    | `documentation`            | Docs only                |
-   | `ignore-for-release`       | Not noteworthy for users |
+
+   The `Label Check` workflow accepts only these labels. To keep a PR out of
+   the release notes, add `ignore-for-release` alongside one of them.
 
 5. **Open a PR** against `main`. Fill in the PR template.
 

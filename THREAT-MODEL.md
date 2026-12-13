@@ -144,7 +144,8 @@ Only `src/**` ships. `samples/**`, `owin/OwinSample/**`, `test/**`, `owin/*.Test
 - paths: `src/GSS.Authentication.CAS.AspNetCore/CasSingleLogout*.cs`,
   `src/GSS.Authentication.CAS.Owin/CasSingleLogout*.cs`
 - reached by: P1, P4
-- input: any POST to any path of the host with content type `application/x-www-form-urlencoded`; the form field
+- input: any POST to any path of the host with media type `application/x-www-form-urlencoded`
+  (parameters such as `charset` are ignored); the form field
   `logoutRequest` (XML).
 - invariants:
   - I11 The request body is read only for a POST with the form content type for which `IsTrustedRequest` returned

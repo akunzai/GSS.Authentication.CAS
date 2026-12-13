@@ -62,7 +62,7 @@ test('authenticated user can logout', async ({ page, baseURL }) => {
   await page.waitForLoadState('networkidle');
 
   await page.goto('/');
-  await page.getByRole('link', { name: 'Logout' }).click();
+  await page.getByRole('button', { name: 'Logout' }).click();
   await page.waitForLoadState('networkidle', { timeout: 15000 });
 
   // Blazor redirects to either the login page or the anonymous home page after logout.

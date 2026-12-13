@@ -19,11 +19,15 @@ public class AccountController : Controller
         return Challenge(new AuthenticationProperties { RedirectUri = "/" }, scheme);
     }
 
-    // GET /Account/Logout
-    [HttpGet]
-    public async Task Logout(string redirectUrl)
+    // POST /Account/Logout
+    // Signing out changes state, so it is a POST with an antiforgery token: a link on another site cannot sign
+    // the user out.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task Logout(string? redirectUrl)
     {
-        if (string.IsNullOrWhiteSpace(redirectUrl))
+        // Only return to this application: redirectUrl comes from the request.
+        if (string.IsNullOrWhiteSpace(redirectUrl) || !Url.IsLocalUrl(redirectUrl))
         {
             redirectUrl = "/";
         }

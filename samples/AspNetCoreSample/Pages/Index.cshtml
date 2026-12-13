@@ -37,7 +37,9 @@
         </details>
     }
 
-    <a class="btn btn-danger" asp-page="/Account/Logout">Logout</a>
+    <form method="post" asp-page="/Account/Logout">
+        <button type="submit" class="btn btn-danger">Logout</button>
+    </form>
 }
 else
 {

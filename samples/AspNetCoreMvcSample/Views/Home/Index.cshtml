@@ -34,7 +34,9 @@
         </details>
     }
 
-    @Html.ActionLink("Logout", "Logout", "Account", null, new { @class = "btn btn-danger" })
+    <form method="post" asp-controller="Account" asp-action="Logout">
+        <button type="submit" class="btn btn-danger">Logout</button>
+    </form>
 }
 else
 {

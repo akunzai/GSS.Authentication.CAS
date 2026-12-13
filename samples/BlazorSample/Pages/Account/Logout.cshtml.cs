@@ -1,13 +1,21 @@
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace BlazorSample.Pages.Account;
 
 public class Logout : PageModel
 {
-    public async Task OnGet(string? redirectUrl)
+    // GET shows a confirmation form. Signing out changes state, so it only happens on POST, where Razor Pages
+    // checks the antiforgery token: a link on another site cannot sign the user out.
+    public void OnGet()
     {
-        if (string.IsNullOrWhiteSpace(redirectUrl))
+    }
+
+    public async Task<IActionResult> OnPost(string? redirectUrl)
+    {
+        // Only return to this application: redirectUrl comes from the request.
+        if (string.IsNullOrWhiteSpace(redirectUrl) || !Url.IsLocalUrl(redirectUrl))
         {
             redirectUrl = "/";
         }
@@ -19,5 +27,7 @@ public class Logout : PageModel
         {
             await HttpContext.SignOutAsync(authScheme, properties);
         }
+
+        return new EmptyResult();
     }
 }

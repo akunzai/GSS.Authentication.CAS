@@ -1,6 +1,1 @@
 #nullable enable
-GSS.Authentication.CAS.CasOptions.Renew.get -> bool
-GSS.Authentication.CAS.CasOptions.Renew.set -> void
-GSS.Authentication.CAS.ICasRenewOptions
-GSS.Authentication.CAS.ICasRenewOptions.Renew.get -> bool
-GSS.Authentication.CAS.Proxy.InMemoryProxyGrantingTicketStore.InMemoryProxyGrantingTicketStore(System.TimeSpan timeToLive, int maxEntries) -> void

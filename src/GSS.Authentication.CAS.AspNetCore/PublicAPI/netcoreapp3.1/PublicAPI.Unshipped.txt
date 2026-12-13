@@ -1,18 +1,1 @@
 #nullable enable
-GSS.Authentication.CAS.AspNetCore.CasAuthenticationOptions.ServiceUrlBase.get -> System.Uri?
-GSS.Authentication.CAS.AspNetCore.CasAuthenticationOptions.ServiceUrlBase.set -> void
-GSS.Authentication.CAS.AspNetCore.CasCreatingTicketContext.ProxyGrantingTicket.get -> string?
-GSS.Authentication.CAS.AspNetCore.CasCreatingTicketContext.ProxyGrantingTicket.set -> void
-GSS.Authentication.CAS.AspNetCore.ProxyGrantingTicketPropertiesExtensions
-static GSS.Authentication.CAS.AspNetCore.ProxyGrantingTicketPropertiesExtensions.GetProxyGrantingTicket(this Microsoft.AspNetCore.Authentication.AuthenticationProperties! properties) -> string?
-GSS.Authentication.CAS.AspNetCore.DistributedCacheProxyGrantingTicketStore
-GSS.Authentication.CAS.AspNetCore.DistributedCacheProxyGrantingTicketStore.DistributedCacheProxyGrantingTicketStore(Microsoft.Extensions.Caching.Distributed.IDistributedCache! cache, Microsoft.Extensions.Options.IOptions<GSS.Authentication.CAS.AspNetCore.DistributedCacheProxyGrantingTicketStoreOptions!>! options) -> void
-GSS.Authentication.CAS.AspNetCore.DistributedCacheProxyGrantingTicketStore.GetAsync(string! proxyGrantingTicketIou, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
-GSS.Authentication.CAS.AspNetCore.DistributedCacheProxyGrantingTicketStore.RemoveAsync(string! proxyGrantingTicketIou, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
-GSS.Authentication.CAS.AspNetCore.DistributedCacheProxyGrantingTicketStore.StoreAsync(string! proxyGrantingTicketIou, string! proxyGrantingTicket, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
-GSS.Authentication.CAS.AspNetCore.DistributedCacheProxyGrantingTicketStoreOptions
-GSS.Authentication.CAS.AspNetCore.DistributedCacheProxyGrantingTicketStoreOptions.CacheEntryOptions.get -> Microsoft.Extensions.Caching.Distributed.DistributedCacheEntryOptions!
-GSS.Authentication.CAS.AspNetCore.DistributedCacheProxyGrantingTicketStoreOptions.CacheEntryOptions.set -> void
-GSS.Authentication.CAS.AspNetCore.DistributedCacheProxyGrantingTicketStoreOptions.CacheKeyFactory.get -> System.Func<string!, string!>!
-GSS.Authentication.CAS.AspNetCore.DistributedCacheProxyGrantingTicketStoreOptions.CacheKeyFactory.set -> void
-GSS.Authentication.CAS.AspNetCore.DistributedCacheProxyGrantingTicketStoreOptions.DistributedCacheProxyGrantingTicketStoreOptions() -> void

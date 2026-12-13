@@ -57,6 +57,11 @@ renews the existing entry instead of storing a new one. `DistributedCacheTicketS
 service ticket as an alias of the session, so a logout notification for either ticket removes it. This relies on
 the entry being keyed by the service ticket, which is what the default `TicketIdFactory` does.
 
+A request that was already running when the notification arrived could otherwise write the session back when it
+renews it. The shipped stores (both packages) prevent that: removing a session leaves a marker for five minutes,
+and a renewal carrying the same service ticket is dropped. A new sign-in has a new service ticket and is stored
+as usual. A custom `ITicketStore` or `IAuthenticationSessionStore` needs its own answer to this.
+
 The OWIN equivalent uses `IAuthenticationSessionStore` and
 `DistributedCacheIAuthenticationSessionStore`; see [`owin/OwinSample`](../owin/OwinSample/).
 

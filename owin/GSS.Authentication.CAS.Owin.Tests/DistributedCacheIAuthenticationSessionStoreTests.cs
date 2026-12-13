@@ -127,6 +127,86 @@ namespace GSS.Authentication.CAS.Owin.Tests
             Assert.Null(actual);
         }
 
+        [Fact]
+        public async Task RenewAfterRemove_WithServiceTicketOfRemovedSession_ShouldNotRestoreIt()
+        {
+            // Arrange: a request that started before the logout notification still holds the old ticket
+            var serviceTicket = Guid.NewGuid().ToString();
+            var ticket = GenerateNewTicket(t => t.Properties.SetServiceTicket(serviceTicket));
+            var key = await _sessionStore.StoreAsync(ticket);
+            await _sessionStore.RemoveAsync(serviceTicket);
+
+            // Act
+            await _sessionStore.RenewAsync(key, ticket);
+
+            // Assert
+            Assert.Null(await _sessionStore.RetrieveAsync(key));
+        }
+
+        [Fact]
+        public async Task RenewAfterRemove_WithNewServiceTicket_ShouldStoreTheNewSession()
+        {
+            // Arrange: after a logout notification the browser signs in again and still presents its old cookie
+            var firstServiceTicket = Guid.NewGuid().ToString();
+            var key = await _sessionStore.StoreAsync(
+                GenerateNewTicket(t => t.Properties.SetServiceTicket(firstServiceTicket)));
+            await _sessionStore.RemoveAsync(firstServiceTicket);
+
+            // Act
+            await _sessionStore.RenewAsync(key,
+                GenerateNewTicket(t => t.Properties.SetServiceTicket(Guid.NewGuid().ToString())));
+
+            // Assert
+            Assert.NotNull(await _sessionStore.RetrieveAsync(key));
+        }
+
+        [Fact]
+        public async Task RetrieveAfterRemove_ShouldReturnNull()
+        {
+            // Arrange
+            var serviceTicket = Guid.NewGuid().ToString();
+            var key = await _sessionStore.StoreAsync(
+                GenerateNewTicket(t => t.Properties.SetServiceTicket(serviceTicket)));
+
+            // Act
+            await _sessionStore.RemoveAsync(key);
+
+            // Assert
+            Assert.Null(await _sessionStore.RetrieveAsync(key));
+        }
+
+        [Fact]
+        public async Task RemoveTwice_ShouldStillRefuseToRenewTheRemovedSession()
+        {
+            // Arrange
+            var serviceTicket = Guid.NewGuid().ToString();
+            var ticket = GenerateNewTicket(t => t.Properties.SetServiceTicket(serviceTicket));
+            var key = await _sessionStore.StoreAsync(ticket);
+            await _sessionStore.RemoveAsync(serviceTicket);
+            await _sessionStore.RemoveAsync(serviceTicket);
+
+            // Act
+            await _sessionStore.RenewAsync(key, ticket);
+
+            // Assert
+            Assert.Null(await _sessionStore.RetrieveAsync(key));
+        }
+
+        [Fact]
+        public async Task RenewAfterRemove_WithoutServiceTicket_ShouldStoreEntry()
+        {
+            // Arrange: without SaveTokens there is no service ticket to tell sessions apart, so nothing is refused
+            var ticket = GenerateNewTicket();
+            var key = await _sessionStore.StoreAsync(ticket);
+            await _sessionStore.RemoveAsync(key);
+
+            // Act
+            await _sessionStore.RenewAsync(key, ticket);
+
+            // Assert
+            Assert.NotNull(await _sessionStore.RetrieveAsync(key));
+        }
+
         private static AuthenticationTicket GenerateNewTicket(Action<AuthenticationTicket>? setupAction = null)
         {
             var ticket = new AuthenticationTicket(

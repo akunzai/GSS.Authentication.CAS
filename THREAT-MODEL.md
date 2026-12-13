@@ -182,6 +182,10 @@ Only `src/**` ships. `samples/**`, `owin/OwinSample/**`, `test/**`, `owin/*.Test
     On ASP.NET Core a later sign-in on the same session keeps the first key, so `RenewAsync` adds an alias entry
     from the new service ticket to that key and `RemoveAsync` follows it. Enforced:
     `src/GSS.Authentication.CAS.AspNetCore/DistributedCacheTicketStore.cs`.
+    `RemoveAsync` leaves a marker naming the removed session's service ticket for five minutes, and `RenewAsync`
+    does not write a ticket with that service ticket back, so a request that was in flight when the notification
+    arrived cannot restore the session. Enforced: `RevokeAsync` and `RenewAsync` in both stores. The check and
+    the write are separate cache calls: a notification that lands between them is still lost.
   - I14 A cache entry never outlives the ticket's `ExpiresUtc` when one is set. Enforced: `CloneCacheOptions` in
     both stores.
 - sinks: `IDistributedCache` set, get and remove; JSON deserialization into an `AuthenticationTicket`.

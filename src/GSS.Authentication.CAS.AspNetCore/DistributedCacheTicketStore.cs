@@ -14,6 +14,10 @@ public class DistributedCacheTicketStore : ITicketStore
 {
     // Marks an alias entry. Not valid JSON, so it can never be mistaken for a serialized ticket.
     private static readonly byte[] AliasPrefix = Encoding.UTF8.GetBytes("alias:");
+    private static readonly byte[] RevokedPrefix = Encoding.UTF8.GetBytes("revoked:");
+
+    // Long enough to outlast a request that was in flight when the session ended.
+    private static readonly TimeSpan RevokedLifetime = TimeSpan.FromMinutes(5);
 
     private readonly IDistributedCache _cache;
     private readonly DistributedCacheTicketStoreOptions _options;
@@ -40,7 +44,15 @@ public class DistributedCacheTicketStore : ITicketStore
         if (string.IsNullOrEmpty(key))
             throw new ArgumentNullException(nameof(key));
         var cacheKey = _options.CacheKeyFactory(key);
-        await _cache.RemoveAsync(cacheKey).ConfigureAwait(false);
+        // A logout notification can end the session while a request that already read it is still running. When
+        // that request then renews the session (sliding expiration), writing the entry back would undo the logout.
+        // The marker left by RemoveAsync names the service ticket of the ended session: the same ticket is that late
+        // request, a different one is a new sign-in on the same cookie and goes ahead.
+        // The check and the write are two cache calls, so a notification that lands between them is still lost.
+        var current = await _cache.GetAsync(cacheKey).ConfigureAwait(false);
+        var revoked = GetRevokedServiceTicket(current);
+        if (revoked != null && string.Equals(revoked, ticket.Properties.GetServiceTicket(), StringComparison.Ordinal))
+            return;
         var holder = new AuthenticationTicketHolder(ticket);
         var value = JsonSerializer.SerializeToUtf8Bytes(holder, _options.SerializerOptions);
         var cacheOptions = CloneCacheOptions(ticket.Properties.ExpiresUtc);
@@ -80,7 +92,8 @@ public class DistributedCacheTicketStore : ITicketStore
             throw new ArgumentNullException(nameof(key));
         var cacheKey = _options.CacheKeyFactory(key);
         var value = await _cache.GetAsync(cacheKey).ConfigureAwait(false);
-        if (value == null || value.Length == 0 || GetAliasTarget(value) != null)
+        if (value == null || value.Length == 0 || GetAliasTarget(value) != null
+            || GetRevokedServiceTicket(value) != null)
             return null;
         var holder =
             JsonSerializer.Deserialize<AuthenticationTicketHolder>(new ReadOnlySpan<byte>(value),
@@ -97,10 +110,73 @@ public class DistributedCacheTicketStore : ITicketStore
         var target = value == null ? null : GetAliasTarget(value);
         if (target != null)
         {
-            await _cache.RemoveAsync(_options.CacheKeyFactory(target)).ConfigureAwait(false);
+            var targetKey = _options.CacheKeyFactory(target);
+            await RevokeAsync(targetKey, await _cache.GetAsync(targetKey).ConfigureAwait(false))
+                .ConfigureAwait(false);
+            await _cache.RemoveAsync(cacheKey).ConfigureAwait(false);
+            return;
         }
 
-        await _cache.RemoveAsync(cacheKey).ConfigureAwait(false);
+        await RevokeAsync(cacheKey, value).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Ends the session stored under <paramref name="cacheKey"/>. A session that carries a CAS service ticket
+    /// leaves a short-lived marker naming it, so that a request which read the session before it ended cannot
+    /// write it back through <see cref="RenewAsync"/>.
+    /// </summary>
+    private async Task RevokeAsync(string cacheKey, byte[]? value)
+    {
+        if (GetRevokedServiceTicket(value) != null)
+            return;
+        var serviceTicket = value == null || value.Length == 0 ? null : ReadServiceTicket(value);
+        if (string.IsNullOrEmpty(serviceTicket))
+        {
+            await _cache.RemoveAsync(cacheKey).ConfigureAwait(false);
+            return;
+        }
+
+        var marker = new byte[RevokedPrefix.Length + Encoding.UTF8.GetByteCount(serviceTicket)];
+        RevokedPrefix.CopyTo(marker, 0);
+        Encoding.UTF8.GetBytes(serviceTicket, 0, serviceTicket!.Length, marker, RevokedPrefix.Length);
+        await _cache.SetAsync(cacheKey, marker,
+            new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = RevokedLifetime }).ConfigureAwait(false);
+    }
+
+    private string? ReadServiceTicket(byte[] value)
+    {
+        try
+        {
+            var holder = JsonSerializer.Deserialize<AuthenticationTicketHolder>(new ReadOnlySpan<byte>(value),
+                _options.SerializerOptions);
+            return ((AuthenticationTicket)holder).Properties.GetServiceTicket();
+        }
+        catch (JsonException)
+        {
+            // Not a ticket this store can read: remove it without a marker.
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Returns the service ticket a revocation marker names, or null when the value is something else.
+    /// </summary>
+    private static string? GetRevokedServiceTicket(byte[]? value)
+    {
+        if (value == null || value.Length <= RevokedPrefix.Length || !StartsWith(value, RevokedPrefix))
+            return null;
+        return Encoding.UTF8.GetString(value, RevokedPrefix.Length, value.Length - RevokedPrefix.Length);
+    }
+
+    private static bool StartsWith(byte[] value, byte[] prefix)
+    {
+        for (var i = 0; i < prefix.Length; i++)
+        {
+            if (value[i] != prefix[i])
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>

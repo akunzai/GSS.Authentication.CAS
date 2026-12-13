@@ -74,44 +74,11 @@ Rate-limit `ProxyCallbackPath`, or allow only the CAS server to reach it, at the
 
 The default store lives in one process. Behind a load balancer the callback and the validation response can
 reach different instances, and the handler then logs that it found no PGT for the PGTIOU. Share the store
-through a distributed cache instead:
+through a distributed cache instead. The ASP.NET Core sample does this when `CAS:ProxyCallbackPath` is set:
 
-```csharp
-public sealed class DistributedCacheProxyGrantingTicketStore : IProxyGrantingTicketStore
-{
-    // CAS calls the callback just before it answers the validation request, and the handler removes the
-    // entry as soon as it has read it, so a minute is plenty. The expiry also clears entries nobody claims.
-    private static readonly DistributedCacheEntryOptions EntryOptions = new()
-    {
-        AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(60)
-    };
-
-    private readonly IDistributedCache _cache;
-
-    public DistributedCacheProxyGrantingTicketStore(IDistributedCache cache) => _cache = cache;
-
-    public async Task StoreAsync(string proxyGrantingTicketIou, string proxyGrantingTicket,
-        CancellationToken cancellationToken = default)
-    {
-        var key = Key(proxyGrantingTicketIou);
-        // Keep the first ticket stored for a PGTIOU. IDistributedCache has no "add if absent", so this check
-        // is not atomic; use the cache's own conditional write (for example Redis SET NX) if that matters.
-        if (await _cache.GetStringAsync(key, cancellationToken) != null)
-            return;
-        await _cache.SetStringAsync(key, proxyGrantingTicket, EntryOptions, cancellationToken);
-    }
-
-    public Task<string?> GetAsync(string proxyGrantingTicketIou, CancellationToken cancellationToken = default)
-        => _cache.GetStringAsync(Key(proxyGrantingTicketIou), cancellationToken);
-
-    public Task RemoveAsync(string proxyGrantingTicketIou, CancellationToken cancellationToken = default)
-        => _cache.RemoveAsync(Key(proxyGrantingTicketIou), cancellationToken);
-
-    private static string Key(string proxyGrantingTicketIou) => "CAS-PGT:" + proxyGrantingTicketIou;
-}
-```
-
-Register it and point the CAS options at it:
+- [`DistributedCacheProxyGrantingTicketStore.cs`](../samples/AspNetCoreSample/DistributedCacheProxyGrantingTicketStore.cs)
+  implements `IProxyGrantingTicketStore` over `IDistributedCache`, with a 60-second expiry.
+- [`Program.cs`](../samples/AspNetCoreSample/Program.cs) registers it and points the CAS options at it:
 
 ```csharp
 builder.Services.AddStackExchangeRedisCache(options => options.Configuration = "...");
@@ -120,7 +87,8 @@ builder.Services.AddOptions<CasAuthenticationOptions>(CasDefaults.Authentication
     .Configure<IProxyGrantingTicketStore>((options, store) => options.ProxyGrantingTicketStore = store);
 ```
 
-This example has no entry cap of its own: the 60-second expiry and the cache server's memory policy bound it.
+`IDistributedCache` has no "add if absent", so the sample's first-write-wins check is not atomic, and it has
+no entry cap of its own: the 60-second expiry and the cache server's memory policy bound it.
 Give the cache a memory limit, or rate-limit `ProxyCallbackPath` at the proxy, if the callback is reachable from
 untrusted networks.
 

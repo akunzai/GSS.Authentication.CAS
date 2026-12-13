@@ -2,7 +2,9 @@ using System.Net;
 using System.Security.Claims;
 using System.Security.Cryptography.X509Certificates;
 using GSS.Authentication.CAS;
+using AspNetCoreSample;
 using GSS.Authentication.CAS.AspNetCore;
+using GSS.Authentication.CAS.Proxy;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -13,15 +15,31 @@ using Sustainsys.Saml2.Metadata;
 
 var builder = WebApplication.CreateBuilder(args);
 var singleLogout = builder.Configuration.GetValue("CAS:SingleLogout", false);
-if (singleLogout)
+// Setting CAS:ProxyCallbackPath requests a Proxy Granting Ticket during ticket validation.
+var proxyCallbackPath = builder.Configuration["CAS:ProxyCallbackPath"];
+var requestProxyGrantingTicket = !string.IsNullOrWhiteSpace(proxyCallbackPath);
+if (singleLogout || requestProxyGrantingTicket)
 {
+    // In-memory by default; set ConnectionStrings:Redis to share the cache between instances.
     builder.Services.AddDistributedMemoryCache();
     var redisConfiguration = builder.Configuration.GetConnectionString("Redis");
     if (!string.IsNullOrWhiteSpace(redisConfiguration))
     {
         builder.Services.AddStackExchangeRedisCache(options => options.Configuration = redisConfiguration);
     }
+}
 
+if (requestProxyGrantingTicket)
+{
+    // The PGT arrives on the callback and its PGTIOU in the validation response, possibly on different
+    // instances. Keep it in the distributed cache instead of the default single-process store.
+    builder.Services.AddSingleton<IProxyGrantingTicketStore, DistributedCacheProxyGrantingTicketStore>();
+    builder.Services.AddOptions<CasAuthenticationOptions>(CasDefaults.AuthenticationType)
+        .Configure<IProxyGrantingTicketStore>((options, store) => options.ProxyGrantingTicketStore = store);
+}
+
+if (singleLogout)
+{
     builder.Services.AddSingleton<ITicketStore, DistributedCacheTicketStore>();
     builder.Services.AddOptions<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme)
         .Configure<ITicketStore>((o, t) => o.SessionStore = t);
@@ -45,11 +63,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Gateway = builder.Configuration.GetValue("CAS:Gateway", false);
         options.Method = builder.Configuration["CAS:Method"];
         options.Locale = builder.Configuration["CAS:Locale"];
-        // Request a Proxy Granting Ticket during ticket validation. The resulting URL must be reachable by the
-        // CAS server over HTTPS, and ProxyGrantingTicketStore defaults to a single-process in-memory store --
-        // swap in a distributed implementation when running more than one instance.
-        var proxyCallbackPath = builder.Configuration["CAS:ProxyCallbackPath"];
-        if (!string.IsNullOrWhiteSpace(proxyCallbackPath))
+        // The resulting URL must be reachable by the CAS server over HTTPS. The handler gives the ticket to
+        // OnCreatingTicket (context.ProxyGrantingTicket) and, with SaveTokens, saves it with the session.
+        if (requestProxyGrantingTicket)
         {
             options.ProxyCallbackPath = proxyCallbackPath;
         }

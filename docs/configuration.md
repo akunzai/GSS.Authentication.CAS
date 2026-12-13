@@ -72,6 +72,10 @@ options.Events.OnCreatingTicket = context =>
 `OnRemoteFailure` covers validation failures. `IPrincipal.GetPrincipalName()` reads the principal name back
 from either a CAS principal or a plain `ClaimsPrincipal`.
 
+Authorize with the claims you map here. `IsInRole` on the principal a validator returns (`context.Principal`
+in `OnCreatingTicket`) treats a value of *any* released attribute as a role, so an attribute the user can edit
+would let them claim one.
+
 ## Service URL
 
 The handler tells CAS where to send the browser back (`service`), and repeats the same URL when it validates the

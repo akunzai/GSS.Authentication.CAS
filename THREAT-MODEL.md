@@ -196,8 +196,10 @@ Only `src/**` ships. `samples/**`, `owin/OwinSample/**`, `test/**`, `owin/*.Test
 - invariants:
   - I17 The build workflow that runs pull-request code holds a read-only token. Enforced:
     `.github/workflows/build.yml` `permissions: read-all`.
-  - I18 Publishing to NuGet runs only for a `v*` tag, in the `production` environment, with `id-token: write`
-    scoped to that job. Enforced: `.github/workflows/release.yml` job `publish-nuget`.
+  - I18 Publishing (GitHub release and NuGet) runs only for a `v*` tag whose commit is on `main` and whose name
+    matches the package version, after the build and tests pass, in the `release` environment (required reviewer,
+    `v*` tags only), with `id-token: write` scoped to that job. Enforced: `.github/workflows/release.yml` jobs
+    `gate` and `publish`; the tag ruleset "Protect release tags" and the environment are repository settings.
   - I19 Package versions are set centrally, never in a project file. Enforced: `Directory.Packages.props`.
 - sinks: NuGet publish; GitHub release creation; workflow steps that interpolate event data into a shell.
 

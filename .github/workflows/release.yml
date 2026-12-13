@@ -3,12 +3,10 @@ name: Release
 on:
   push:
     branches: [main]
-    tags: ["v*"]
-  workflow_dispatch:
+    tags: ['v[0-9]+.*']
 
-permissions:
-  contents: write
-  pull-requests: read
+# Every job declares only what it needs.
+permissions: {}
 
 concurrency:
   group: release-${{ github.ref }}
@@ -19,6 +17,9 @@ jobs:
     name: Update Release Draft
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
     steps:
       - name: Delete existing draft releases
         run: |
@@ -35,16 +36,100 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  publish-release:
-    name: Publish GitHub Release
+  # The same gate as CI, run on the tagged commit. A tag that does not match
+  # the package version, is not on main, or fails the build or the tests
+  # packs nothing and publishes nothing.
+  gate:
+    name: Verification gate
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Verify tag matches the package version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(grep -oP '<Version>\K[^<]+' src/Directory.Build.props)"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::Tag v$tag does not match <Version> $version in src/Directory.Build.props"
+            exit 1
+          fi
+      - name: Verify the tagged commit is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tagged commit $GITHUB_SHA is not on main"
+            exit 1
+          fi
+      # No dependency cache on the release path: packages are restored from
+      # the source every time.
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Build
+        run: |
+          dotnet --info
+          dotnet build -c Release
+      - name: Test
+        run: dotnet test --ignore-exit-code 8 --minimum-expected-tests 150
+
+  # Builds the packages with no secret and no write permission. The publish
+  # job pushes exactly these files.
+  pack:
+    name: Pack
+    needs: gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - name: Build packages
+        run: |
+          dotnet --info
+          dotnet pack -o packages
+      - name: Upload packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          # .nupkg and .snupkg: the push sends each symbol package with its package.
+          path: packages/
+          if-no-files-found: error
+
+  # The `release` environment pauses here for a maintainer's approval (and
+  # only admits v* tags), after the gate and the pack have passed and before
+  # any publish side effect: the GitHub release, then NuGet. One job, so one
+  # approval covers both. If the NuGet push fails, re-run this job from the
+  # tag's workflow run: --skip-duplicate makes the push safe to repeat.
+  publish:
+    name: Publish GitHub Release and NuGet packages
+    needs: pack
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+      pull-requests: read
+      id-token: write
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
       - name: Check pre-release
         id: check
         run: |
-          TAG="${GITHUB_REF#refs/tags/}"
-          if echo "$TAG" | grep -qE '(alpha|beta|preview|rc)'; then
+          if [[ "$GITHUB_REF_NAME" =~ (alpha|beta|preview|rc) ]]; then
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
           else
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
@@ -57,33 +142,16 @@ jobs:
           tag: ${{ github.ref_name }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  publish-nuget:
-    name: Publish to NuGet
-    needs: publish-release
-    if: startsWith(github.ref, 'refs/tags/v')
-    environment: production
-    permissions:
-      contents: read
-      id-token: write
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
       - name: Set up .NET SDK
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 11.0.x
-          cache: true
-          cache-dependency-path: '**/Directory.Packages.props'
-      - name: Build packages
-        run: |
-          dotnet --info
-          dotnet pack -o packages
       - name: NuGet login
         id: login
         uses: NuGet/login@v1
         with:
           user: akunzai
       - name: Publish to NuGet.org
-        run: dotnet nuget push "packages/*.nupkg" -k ${{ steps.login.outputs.NUGET_API_KEY }} -s https://api.nuget.org/v3/index.json --skip-duplicate
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "packages/*.nupkg" -k "$NUGET_API_KEY" -s https://api.nuget.org/v3/index.json --skip-duplicate

@@ -87,7 +87,7 @@ from either a CAS principal or a plain `ClaimsPrincipal`.
 
 | Option | CAS parameter | Effect |
 | ------ | ------------- | ------ |
-| `Renew` | `renew=true` | Force re-authentication with primary credentials, ignoring an existing SSO session |
+| `Renew` | `renew=true` | Force re-authentication with primary credentials, ignoring an existing SSO session; also sent with ticket validation, so CAS rejects a ticket issued from an existing session |
 | `Gateway` | `gateway=true` | Transparent check: never prompt, redirect straight back without a `ticket` if there is no SSO session |
 | `Method` | `method` | How CAS delivers the response to `service` (e.g. `POST`, `HEADER`); unset means a `GET` redirect |
 | `Locale` | `locale` | Locale hint for the CAS login page; not core protocol, but widely supported |

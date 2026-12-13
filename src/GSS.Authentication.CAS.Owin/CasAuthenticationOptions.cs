@@ -11,7 +11,7 @@ namespace GSS.Authentication.CAS.Owin
     /// <summary>
     /// Configuration options for <see cref="CasAuthenticationMiddleware"/>
     /// </summary>
-    public class CasAuthenticationOptions : AuthenticationOptions, ICasOptions
+    public class CasAuthenticationOptions : AuthenticationOptions, ICasOptions, ICasRenewOptions
     {
         public const string Scheme = CasDefaults.AuthenticationType;
 
@@ -114,7 +114,9 @@ namespace GSS.Authentication.CAS.Owin
 
         /// <summary>
         /// Forces the user to re-authenticate with primary credentials, even if a valid SSO session already exists.
-        /// Mutually exclusive with <see cref="Gateway"/>. See CAS Protocol Specification §2.1.1.
+        /// Sent to CAS both on the login redirect and with the ticket validation request, so a ticket issued from
+        /// an existing SSO session is rejected. Mutually exclusive with <see cref="Gateway"/>. See CAS Protocol
+        /// Specification §2.1.1 and §2.5.1.
         /// </summary>
         public bool Renew { get; set; }
 

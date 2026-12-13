@@ -34,6 +34,13 @@ namespace GSS.Authentication.CAS.Validation
             var validateUri = new Uri(Options.GetBaseUri(), _suffix);
             var requestUri =
                 $"{validateUri.AbsoluteUri}?ticket={Uri.EscapeDataString(ticket)}&service={Uri.EscapeDataString(service)}";
+            // The login redirect alone does not enforce renew: the browser can drop the parameter from it. CAS only
+            // rejects a ticket issued from an existing SSO session when the validation request carries renew too.
+            // https://apereo.github.io/cas/development/protocol/CAS-Protocol-Specification.html#251-parameters
+            if (Options is ICasRenewOptions { Renew: true })
+            {
+                requestUri += $"&{Constants.Parameters.Renew}=true";
+            }
             if (!string.IsNullOrEmpty(proxyCallbackUrl))
             {
                 requestUri += $"&pgtUrl={Uri.EscapeDataString(proxyCallbackUrl)}";

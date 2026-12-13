@@ -47,6 +47,56 @@ public class Cas20ServiceTicketValidationTests
     }
 
     [Fact]
+    public async Task ValidateServiceTicketWithRenew_ShouldAppendRenewParameter()
+    {
+        // Arrange
+        var options = new CasOptions { CasServerUrlBase = "https://cas.example.org/cas", Renew = true };
+        var ticket = Guid.NewGuid().ToString();
+        var mockHttp = new MockHttpMessageHandler();
+        mockHttp.Expect(HttpMethod.Get, $"{options.CasServerUrlBase}/serviceValidate")
+            .WithExactQueryString(new Dictionary<string, string>
+            {
+                ["ticket"] = ticket, ["service"] = ServiceUrl, ["renew"] = "true"
+            })
+            .Respond(new StringContent(@"<cas:serviceResponse xmlns:cas=""http://www.yale.edu/tp/cas"">
+    <cas:authenticationSuccess>
+        <cas:user>username</cas:user>
+    </cas:authenticationSuccess>
+</cas:serviceResponse>", Encoding.UTF8, "application/xml"));
+        var validator = new Cas20ServiceTicketValidator(options, new HttpClient(mockHttp));
+
+        // Act
+        var principal = await validator.ValidateAsync(ticket, ServiceUrl, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.NotNull(principal);
+        mockHttp.VerifyNoOutstandingExpectation();
+    }
+
+    [Fact]
+    public async Task ValidateServiceTicketWithoutRenew_ShouldNotAppendRenewParameter()
+    {
+        // Arrange
+        var ticket = Guid.NewGuid().ToString();
+        var mockHttp = new MockHttpMessageHandler();
+        mockHttp.Expect(HttpMethod.Get, $"{_options.CasServerUrlBase}/serviceValidate")
+            .WithExactQueryString(new Dictionary<string, string> { ["ticket"] = ticket, ["service"] = ServiceUrl })
+            .Respond(new StringContent(@"<cas:serviceResponse xmlns:cas=""http://www.yale.edu/tp/cas"">
+    <cas:authenticationSuccess>
+        <cas:user>username</cas:user>
+    </cas:authenticationSuccess>
+</cas:serviceResponse>", Encoding.UTF8, "application/xml"));
+        var validator = new Cas20ServiceTicketValidator(_options, new HttpClient(mockHttp));
+
+        // Act
+        var principal = await validator.ValidateAsync(ticket, ServiceUrl, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.NotNull(principal);
+        mockHttp.VerifyNoOutstandingExpectation();
+    }
+
+    [Fact]
     public async Task ValidateServiceTicketWithProxyCallbackUrl_ShouldAppendPgtUrlParameter()
     {
         // Arrange

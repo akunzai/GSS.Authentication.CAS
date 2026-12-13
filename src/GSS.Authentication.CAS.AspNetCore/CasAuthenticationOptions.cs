@@ -9,7 +9,7 @@ namespace GSS.Authentication.CAS.AspNetCore;
 /// <summary>
 /// Configuration options for <see cref="CasAuthenticationHandler"/>
 /// </summary>
-public class CasAuthenticationOptions : RemoteAuthenticationOptions, ICasOptions
+public class CasAuthenticationOptions : RemoteAuthenticationOptions, ICasOptions, ICasRenewOptions
 {
     public CasAuthenticationOptions()
     {
@@ -56,7 +56,9 @@ public class CasAuthenticationOptions : RemoteAuthenticationOptions, ICasOptions
 
     /// <summary>
     /// Forces the user to re-authenticate with primary credentials, even if a valid SSO session already exists.
-    /// Mutually exclusive with <see cref="Gateway"/>. See CAS Protocol Specification §2.1.1.
+    /// Sent to CAS both on the login redirect and with the ticket validation request, so a ticket issued from an
+    /// existing SSO session is rejected. Mutually exclusive with <see cref="Gateway"/>. See CAS Protocol
+    /// Specification §2.1.1 and §2.5.1.
     /// </summary>
     public bool Renew { get; set; }
 

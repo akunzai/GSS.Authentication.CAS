@@ -127,6 +127,25 @@ namespace GSS.Authentication.CAS.Owin.Tests
         }
 
         [Fact]
+        public async Task WithDocumentTypeInLogoutRequest_ShouldNotRemoveTicket()
+        {
+            // Arrange
+            var cache = Substitute.For<IDistributedCache>();
+            using var server = CreateServer(cache);
+            using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["logoutRequest"] =
+                    @"<!DOCTYPE r [<!ENTITY t ""ST-from-entity"">]><samlp:LogoutRequest xmlns:samlp=""urn:oasis:names:tc:SAML:2.0:protocol""><samlp:SessionIndex>&t;</samlp:SessionIndex></samlp:LogoutRequest>"
+            });
+
+            // Act
+            using var response = await server.HttpClient.PostAsync("/", content, TestContext.Current.CancellationToken);
+
+            // Assert
+            await cache.DidNotReceive().RemoveAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
         public async Task WithUntrustedRequest_ShouldNotRemoveTicket()
         {
             // Arrange

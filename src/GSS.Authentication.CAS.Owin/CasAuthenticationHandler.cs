@@ -355,12 +355,10 @@ namespace GSS.Authentication.CAS.Owin
                         $"'{nameof(Options.Renew)}' and '{nameof(Options.Gateway)}' cannot both be set, per the CAS protocol.");
                 }
 
-                var requestPrefix = Request.Scheme + Uri.SchemeDelimiter + Request.Host;
-
                 var state = challenge.Properties;
                 if (string.IsNullOrEmpty(state.RedirectUri))
                 {
-                    state.RedirectUri = requestPrefix + Request.PathBase + Request.Path + Request.QueryString;
+                    state.RedirectUri = BuildCurrentUri();
                 }
 
                 // Anti-CSRF
@@ -405,6 +403,23 @@ namespace GSS.Authentication.CAS.Owin
 
                 Response.Redirect(redirectContext.RedirectUri);
             }
+        }
+
+        /// <summary>
+        /// The current request as a value to come back to: its path and query, without the host, which comes
+        /// from the Host header. Leading slashes and backslashes are reduced to one slash, because a browser
+        /// reads a Location that starts with <c>//</c> or <c>/\</c> as a URL on another host.
+        /// </summary>
+        private string BuildCurrentUri()
+        {
+            var pathAndQuery = Request.PathBase + Request.Path + Request.QueryString;
+            var leading = 0;
+            while (leading < pathAndQuery.Length && pathAndQuery[leading] is '/' or '\\')
+            {
+                leading++;
+            }
+
+            return leading > 1 ? "/" + pathAndQuery.Substring(leading) : pathAndQuery;
         }
 
         private string BuildRedirectUri(string path)

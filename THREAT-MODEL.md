@@ -116,9 +116,9 @@ Only `src/**` ships. `samples/**`, `owin/OwinSample/**`, `test/**`, `owin/*.Test
     sign-out, or to the configured `SignedOutRedirectUri`. Enforced: `HandleSignOutCallbackAsync` in both
     handlers, which requires the purpose entry the sign-out path adds. The `RedirectUri` itself is whatever the
     application passed to sign-out; the handler does not restrict it to local URLs.
-    When the application passes none, the ASP.NET Core handler uses the current path, or the absolute URL when
-    that path starts with `//` or `/\`, which a browser would read as another host. Enforced:
-    `BuildCurrentUri`. The OWIN handler always uses the absolute URL.
+    When the application passes none, both handlers use the current path and query, without the host, and
+    reduce leading slashes and backslashes to one slash: a browser reads a `Location` that starts with `//` or
+    `/\` as a URL on another host. Enforced: `BuildCurrentUri` in both handlers.
   - I5 No identity is signed in unless the validator returned a non-null principal. Enforced:
     `HandleRemoteAuthenticateAsync` (ASP.NET Core); `AuthenticateCoreAsync` and `InvokeReturnPathAsync` (OWIN).
 - sinks: sign-in of the returned identity; `Response.Redirect`; the back-channel validation request.

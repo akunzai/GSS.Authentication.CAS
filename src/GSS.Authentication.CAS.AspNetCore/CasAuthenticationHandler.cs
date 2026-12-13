@@ -155,15 +155,20 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
     }
 
     /// <summary>
-    /// The current request as a value to come back to: its path and query, or the absolute URL when the path
-    /// starts with <c>//</c> or <c>/\</c>, which a browser would read as another host in a Location header.
+    /// The current request as a value to come back to: its path and query. Leading slashes and backslashes are
+    /// reduced to one slash, because a browser reads a Location that starts with <c>//</c> or <c>/\</c> as a URL
+    /// on another host.
     /// </summary>
     private string BuildCurrentUri()
     {
         var pathAndQuery = OriginalPathBase + OriginalPath + Request.QueryString;
-        return pathAndQuery.Length > 1 && pathAndQuery[0] == '/' && pathAndQuery[1] is '/' or '\\'
-            ? Request.Scheme + Uri.SchemeDelimiter + Request.Host + pathAndQuery
-            : pathAndQuery;
+        var leading = 0;
+        while (leading < pathAndQuery.Length && pathAndQuery[leading] is '/' or '\\')
+        {
+            leading++;
+        }
+
+        return leading > 1 ? "/" + pathAndQuery.Substring(leading) : pathAndQuery;
     }
 
     private Task<bool> HandleSignOutCallbackAsync()

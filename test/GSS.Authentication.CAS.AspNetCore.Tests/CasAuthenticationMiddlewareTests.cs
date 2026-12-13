@@ -1015,8 +1015,7 @@ public class CasAuthenticationMiddlewareTests
 
         // Assert
         Assert.Equal(HttpStatusCode.Found, signInResponse.StatusCode);
-        var location = signInResponse.Headers.Location?.OriginalString;
-        Assert.StartsWith("http://localhost/", location, StringComparison.Ordinal);
+        Assert.Equal("/other.example/path", signInResponse.Headers.Location?.OriginalString);
     }
 
     [Fact]

@@ -610,7 +610,7 @@ namespace GSS.Authentication.CAS.Owin.Tests
 
             // Assert
             Assert.Equal(HttpStatusCode.Found, signInResponse.StatusCode);
-            Assert.Equal("http://localhost/challenge", signInResponse.Headers.Location.OriginalString);
+            Assert.Equal("/challenge", signInResponse.Headers.Location.OriginalString);
         }
 
         [Fact]
@@ -845,6 +845,37 @@ namespace GSS.Authentication.CAS.Owin.Tests
             Assert.Equal(signedOutRedirectUri, callbackResponse.Headers.Location.AbsoluteUri);
         }
 
+        [Theory]
+        [InlineData("//other.example/path")]
+        [InlineData("/\\other.example/path")]
+        public async Task SignInChallenge_OnPathThatReadsAsAnotherHost_ShouldNotReturnToThatHost(string path)
+        {
+            // Arrange: a browser reads a Location of //other.example/path as a URL on other.example
+            var ticketValidator = Substitute.For<IServiceTicketValidator>();
+            var ticket = Guid.NewGuid().ToString();
+            var principal = new CasPrincipal(new Assertion(Guid.NewGuid().ToString()), CasDefaults.AuthenticationType);
+            ticketValidator
+                .ValidateAsync(ticket, Arg.Any<string>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult<ICasPrincipal?>(principal));
+            using var server = CreateServer(options =>
+            {
+                options.ServiceTicketValidator = ticketValidator;
+                options.CasServerUrlBase = CasServerUrlBase;
+            });
+            using var challengeResponse = await server.HttpClient.GetAsync("http://localhost" + path, TestContext.Current.CancellationToken);
+            var query = QueryHelpers.ParseQuery(challengeResponse.Headers.Location.Query);
+            var validateUrl =
+                QueryHelpers.AddQueryString(query[Constants.Parameters.Service], Constants.Parameters.Ticket, ticket);
+
+            // Act
+            using var signInRequest = challengeResponse.GetRequestWithCookies(validateUrl);
+            using var signInResponse = await server.HttpClient.SendAsync(signInRequest, TestContext.Current.CancellationToken);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Found, signInResponse.StatusCode);
+            Assert.Equal("/other.example/path", signInResponse.Headers.Location.OriginalString);
+        }
+
         [Fact]
         public async Task SingleSignOutCallback_WithSignInState_ShouldRedirectToSignedOutRedirectUri()
         {
@@ -942,7 +973,10 @@ namespace GSS.Authentication.CAS.Owin.Tests
                         return;
                     }
 
-                    if (request.Path.Value == "/challenge")
+                    // "/challenge", or a path a browser would read as another host in a Location header
+                    if (request.Path.Value == "/challenge"
+                        || request.Path.Value.StartsWith("//", StringComparison.Ordinal)
+                        || request.Path.Value.StartsWith("/\\", StringComparison.Ordinal))
                     {
                         context.Authentication.Challenge(CasDefaults.AuthenticationType);
                         return;

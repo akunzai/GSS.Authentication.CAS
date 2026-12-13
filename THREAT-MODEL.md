@@ -193,6 +193,17 @@ Only `src/**` ships. `samples/**`, `owin/OwinSample/**`, `test/**`, `owin/*.Test
     Enforced: `src/GSS.Authentication.CAS.Core/Proxy/CasProxyTicketProvider.cs` `GetProxyTicketAsync`.
   - I16 A proxy ticket is returned only from a `proxySuccess` element with a non-blank `proxyTicket`; a
     `proxyFailure` or any other response throws. Enforced: same method.
+  - I20 The proxy callback writes to the PGT store only for a `GET` whose `pgtId` and `pgtIou` are each at most
+    1024 characters. Enforced: `HandleProxyCallbackAsync` in both handlers.
+  - I21 The default PGT store keeps an entry for a limited time, holds a capped number of entries, and never
+    replaces the PGT already stored for a PGTIOU. Enforced:
+    `src/GSS.Authentication.CAS.Core/Proxy/InMemoryProxyGrantingTicketStore.cs` `StoreAsync`, `GetAsync`.
+    The callback is still unauthenticated: a caller who knows a PGTIOU before CAS delivers it can plant a PGT for
+    it, and a caller who keeps the store full denies PGTs to everyone until entries expire.
+    `DistributedCacheProxyGrantingTicketStore` (both packages) keeps the time limit and first-write-wins, but its
+    check is not atomic and it has no entry cap: the cache server's memory policy is the bound.
+  - I22 After ticket validation the handler reads the PGT for the returned PGTIOU and removes the entry, so a
+    PGT does not stay in the store. Enforced: `RedeemProxyGrantingTicketAsync` in both handlers.
 - sinks: the PGT store `StoreAsync`; the back-channel `/proxy` request.
 
 ### S6 Build and release pipeline

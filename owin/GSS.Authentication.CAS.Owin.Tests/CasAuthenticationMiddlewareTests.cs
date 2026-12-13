@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http;
 using System.Security.Claims;
 using GSS.Authentication.CAS.Proxy;
 using GSS.Authentication.CAS.Security;
@@ -140,6 +141,160 @@ namespace GSS.Authentication.CAS.Owin.Tests
             // Assert
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.Equal("PGT-1-abc", await store.GetAsync("PGTIOU-1-abc", TestContext.Current.CancellationToken));
+        }
+
+        [Fact]
+        public async Task ProxyCallback_WithPost_ShouldNotStore()
+        {
+            // Arrange
+            var store = new InMemoryProxyGrantingTicketStore();
+            using var server = CreateServer(options =>
+            {
+                options.CasServerUrlBase = CasServerUrlBase;
+                options.ProxyCallbackPath = new Microsoft.Owin.PathString("/proxyCallback");
+                options.ProxyGrantingTicketStore = store;
+            });
+            var client = server.HttpClient;
+            using var content = new StringContent(string.Empty);
+
+            // Act
+            using var response = await client.PostAsync("/proxyCallback?pgtId=PGT-1-abc&pgtIou=PGTIOU-1-abc", content,
+                TestContext.Current.CancellationToken);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+            Assert.Null(await store.GetAsync("PGTIOU-1-abc", TestContext.Current.CancellationToken));
+        }
+
+        [Theory]
+        [InlineData(1025, 10)]
+        [InlineData(10, 1025)]
+        public async Task ProxyCallback_WithOverlongValue_ShouldNotStore(int pgtIdLength, int pgtIouLength)
+        {
+            // Arrange
+            var store = Substitute.For<IProxyGrantingTicketStore>();
+            using var server = CreateServer(options =>
+            {
+                options.CasServerUrlBase = CasServerUrlBase;
+                options.ProxyCallbackPath = new Microsoft.Owin.PathString("/proxyCallback");
+                options.ProxyGrantingTicketStore = store;
+            });
+            var client = server.HttpClient;
+            var pgtId = new string('a', pgtIdLength);
+            var pgtIou = new string('b', pgtIouLength);
+
+            // Act
+            using var response = await client.GetAsync($"/proxyCallback?pgtId={pgtId}&pgtIou={pgtIou}",
+                TestContext.Current.CancellationToken);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            await store.DidNotReceive().StoreAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task SignIn_WithProxyGrantingTicketIou_ShouldRedeemProxyGrantingTicketAndRemoveItFromStore()
+        {
+            // Arrange
+            var store = new InMemoryProxyGrantingTicketStore();
+            await store.StoreAsync("PGTIOU-1-abc", "PGT-1-abc", TestContext.Current.CancellationToken);
+            var ticketValidator = Substitute.For<IServiceTicketValidator>();
+            var ticket = Guid.NewGuid().ToString();
+            var principal = new CasPrincipal(
+                new Assertion(Guid.NewGuid().ToString(), proxyGrantingTicketIou: "PGTIOU-1-abc"),
+                CasDefaults.AuthenticationType);
+            ticketValidator
+                .ValidateAsync(ticket, Arg.Any<string>(), Arg.Any<CancellationToken>(), Arg.Any<string>())
+                .Returns(Task.FromResult<ICasPrincipal?>(principal));
+            string? fromContext = null;
+            string? fromProperties = null;
+            string? serviceTicket = null;
+            using var server = CreateServer(options =>
+            {
+                options.ServiceTicketValidator = ticketValidator;
+                options.CasServerUrlBase = CasServerUrlBase;
+                options.ProxyCallbackPath = new Microsoft.Owin.PathString("/proxyCallback");
+                options.ProxyGrantingTicketStore = store;
+                options.SaveTokens = true;
+                options.Provider = new CasAuthenticationProvider
+                {
+                    OnCreatingTicket = context =>
+                    {
+                        fromContext = context.ProxyGrantingTicket;
+                        fromProperties = context.Properties.GetProxyGrantingTicket();
+                        serviceTicket = context.Properties.GetServiceTicket();
+                        return Task.CompletedTask;
+                    }
+                };
+            });
+            var client = server.HttpClient;
+            using var challengeResponse = await client.GetAsync(CookieAuthenticationDefaults.LoginPath.Value, TestContext.Current.CancellationToken);
+            var query = QueryHelpers.ParseQuery(challengeResponse.Headers.Location.Query);
+            var validateUrl =
+                QueryHelpers.AddQueryString(query[Constants.Parameters.Service], Constants.Parameters.Ticket, ticket);
+
+            // Act
+            using var signInRequest = challengeResponse.GetRequestWithCookies(validateUrl);
+            await client.SendAsync(signInRequest, TestContext.Current.CancellationToken);
+
+            // Assert
+            Assert.Equal("PGT-1-abc", fromContext);
+            Assert.Equal("PGT-1-abc", fromProperties);
+            Assert.Equal(ticket, serviceTicket);
+            Assert.Null(await store.GetAsync("PGTIOU-1-abc", TestContext.Current.CancellationToken));
+        }
+
+        [Fact]
+        public async Task SignIn_WhenProxyGrantingTicketStoreThrows_ShouldSignInWithoutProxyGrantingTicket()
+        {
+            // Arrange
+            var store = Substitute.For<IProxyGrantingTicketStore>();
+            store.GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                .ThrowsAsync(new InvalidOperationException("store unavailable"));
+            var ticketValidator = Substitute.For<IServiceTicketValidator>();
+            var ticket = Guid.NewGuid().ToString();
+            var principal = new CasPrincipal(
+                new Assertion(Guid.NewGuid().ToString(), proxyGrantingTicketIou: "PGTIOU-1-abc"),
+                CasDefaults.AuthenticationType);
+            ticketValidator
+                .ValidateAsync(ticket, Arg.Any<string>(), Arg.Any<CancellationToken>(), Arg.Any<string>())
+                .Returns(Task.FromResult<ICasPrincipal?>(principal));
+            string? fromContext = null;
+            string? fromProperties = null;
+            string? serviceTicket = null;
+            using var server = CreateServer(options =>
+            {
+                options.ServiceTicketValidator = ticketValidator;
+                options.CasServerUrlBase = CasServerUrlBase;
+                options.ProxyCallbackPath = new Microsoft.Owin.PathString("/proxyCallback");
+                options.ProxyGrantingTicketStore = store;
+                options.SaveTokens = true;
+                options.Provider = new CasAuthenticationProvider
+                {
+                    OnCreatingTicket = context =>
+                    {
+                        fromContext = context.ProxyGrantingTicket;
+                        fromProperties = context.Properties.GetProxyGrantingTicket();
+                        serviceTicket = context.Properties.GetServiceTicket();
+                        return Task.CompletedTask;
+                    }
+                };
+            });
+            var client = server.HttpClient;
+            using var challengeResponse = await client.GetAsync(CookieAuthenticationDefaults.LoginPath.Value, TestContext.Current.CancellationToken);
+            var query = QueryHelpers.ParseQuery(challengeResponse.Headers.Location.Query);
+            var validateUrl =
+                QueryHelpers.AddQueryString(query[Constants.Parameters.Service], Constants.Parameters.Ticket, ticket);
+
+            // Act
+            using var signInRequest = challengeResponse.GetRequestWithCookies(validateUrl);
+            using var signInResponse = await client.SendAsync(signInRequest, TestContext.Current.CancellationToken);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Redirect, signInResponse.StatusCode);
+            Assert.Null(fromContext);
+            Assert.Null(fromProperties);
+            Assert.Equal(ticket, serviceTicket);
         }
 
         [Fact]

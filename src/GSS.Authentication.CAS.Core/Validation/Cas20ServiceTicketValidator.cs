@@ -66,7 +66,8 @@ namespace GSS.Authentication.CAS.Validation
             var failureElement = doc.Element(_authenticationFailure);
             if (failureElement != null)
             {
-                throw new AuthenticationException(failureElement.Value);
+                var failure = BackchannelDefaults.Describe(failureElement.Value);
+                throw new AuthenticationException(failure.Length == 0 ? "Ticket validation failed" : failure);
             }
 
             /* On ticket validation success
@@ -147,7 +148,7 @@ namespace GSS.Authentication.CAS.Validation
                             : GetAttributeValue(failureElement);
                 throw new AuthenticationException(string.IsNullOrWhiteSpace(description)
                     ? "Ticket validation failed"
-                    : description);
+                    : BackchannelDefaults.Describe(description));
             }
 
             if (!TryGetProperty(serviceResponse, JsonAuthenticationSuccess, out var successElement))

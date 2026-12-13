@@ -610,7 +610,7 @@ namespace GSS.Authentication.CAS.Owin.Tests
 
             // Assert
             Assert.Equal(HttpStatusCode.Found, signInResponse.StatusCode);
-            Assert.Equal("/challenge", signInResponse.Headers.Location.OriginalString);
+            Assert.Equal("http://localhost/challenge", signInResponse.Headers.Location.OriginalString);
         }
 
         [Fact]

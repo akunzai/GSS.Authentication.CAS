@@ -983,6 +983,42 @@ public class CasAuthenticationMiddlewareTests
         Assert.Equal(signedOutRedirectUri, callbackResponse.Headers.Location?.AbsoluteUri);
     }
 
+    [Theory]
+    [InlineData("//other.example/path")]
+    [InlineData("/\\other.example/path")]
+    public async Task SignInChallenge_OnPathThatReadsAsAnotherHost_ShouldNotReturnToThatHost(string path)
+    {
+        // Arrange: a browser reads a Location of //other.example/path as a URL on other.example
+        var ticketValidator = Substitute.For<IServiceTicketValidator>();
+        var ticket = Guid.NewGuid().ToString();
+        var principal = new CasPrincipal(new Assertion(Guid.NewGuid().ToString()), CasDefaults.AuthenticationType);
+        ticketValidator
+            .ValidateAsync(ticket, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<ICasPrincipal?>(principal));
+        using var host = CreateHost(options =>
+        {
+            options.ServiceTicketValidator = ticketValidator;
+            options.CasServerUrlBase = CasServerUrlBase;
+        });
+        var server = host.GetTestServer();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        using var client = server.CreateClient();
+        using var challengeResponse =
+            await client.GetAsync("http://localhost" + path, TestContext.Current.CancellationToken);
+        var query = QueryHelpers.ParseQuery(challengeResponse.Headers.Location?.Query);
+        var validateUrl =
+            QueryHelpers.AddQueryString(query[Constants.Parameters.Service]!, Constants.Parameters.Ticket, ticket);
+
+        // Act
+        using var signInRequest = challengeResponse.GetRequestWithCookies(validateUrl);
+        using var signInResponse = await client.SendAsync(signInRequest, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Found, signInResponse.StatusCode);
+        var location = signInResponse.Headers.Location?.OriginalString;
+        Assert.StartsWith("http://localhost/", location, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task SingleSignOutCallback_WithSignInState_ShouldRedirectToSignedOutRedirectUri()
     {
@@ -1105,6 +1141,15 @@ public class CasAuthenticationMiddlewareTests
                                 await context.ChallengeAsync(CasDefaults.AuthenticationType);
                             });
                         });
+                        // A path a browser would read as another host when it comes back in a Location header.
+                        app.MapWhen(
+                            context => context.Request.Path.Value is { } value
+                                       && (value.StartsWith("//", StringComparison.Ordinal)
+                                           || value.StartsWith("/\\", StringComparison.Ordinal)),
+                            hostLikeApp => hostLikeApp.Run(async context =>
+                            {
+                                await context.ChallengeAsync(CasDefaults.AuthenticationType);
+                            }));
                         app.Map("/cas-signout", casSignOutApp =>
                         {
                             casSignOutApp.Run(async context =>

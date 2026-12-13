@@ -121,7 +121,7 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
             properties.RedirectUri = BuildRedirectUriIfRelative(Options.SignedOutRedirectUri);
             if (string.IsNullOrWhiteSpace(properties.RedirectUri))
             {
-                properties.RedirectUri = OriginalPathBase + OriginalPath + Request.QueryString;
+                properties.RedirectUri = BuildCurrentUri();
             }
         }
 
@@ -154,6 +154,18 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
         Response.Redirect(redirectContext.RedirectUri);
     }
 
+    /// <summary>
+    /// The current request as a value to come back to: its path and query, or the absolute URL when the path
+    /// starts with <c>//</c> or <c>/\</c>, which a browser would read as another host in a Location header.
+    /// </summary>
+    private string BuildCurrentUri()
+    {
+        var pathAndQuery = OriginalPathBase + OriginalPath + Request.QueryString;
+        return pathAndQuery.Length > 1 && pathAndQuery[0] == '/' && pathAndQuery[1] is '/' or '\\'
+            ? Request.Scheme + Uri.SchemeDelimiter + Request.Host + pathAndQuery
+            : pathAndQuery;
+    }
+
     private Task<bool> HandleSignOutCallbackAsync()
     {
         var query = Request.Query;
@@ -174,7 +186,7 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
     {
         if (string.IsNullOrEmpty(properties.RedirectUri))
         {
-            properties.RedirectUri = OriginalPathBase + OriginalPath + Request.QueryString;
+            properties.RedirectUri = BuildCurrentUri();
         }
 
         var callbackUri = BuildServiceUri(Options.CallbackPath);

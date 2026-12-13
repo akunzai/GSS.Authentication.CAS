@@ -355,12 +355,12 @@ namespace GSS.Authentication.CAS.Owin
                         $"'{nameof(Options.Renew)}' and '{nameof(Options.Gateway)}' cannot both be set, per the CAS protocol.");
                 }
 
+                var requestPrefix = Request.Scheme + Uri.SchemeDelimiter + Request.Host;
+
                 var state = challenge.Properties;
                 if (string.IsNullOrEmpty(state.RedirectUri))
                 {
-                    // A path, not an absolute URL: the host of this request comes from its Host header, and it
-                    // does not belong in a value the application later redirects to.
-                    state.RedirectUri = Request.PathBase + Request.Path + Request.QueryString;
+                    state.RedirectUri = requestPrefix + Request.PathBase + Request.Path + Request.QueryString;
                 }
 
                 // Anti-CSRF

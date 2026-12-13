@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,10 +13,20 @@ namespace AspNetCoreReactSample.Controllers;
 public class AccountController : ControllerBase
 {
     private readonly AuthenticationOptions _options;
+    private readonly IAntiforgery _antiforgery;
 
-    public AccountController(IOptions<AuthenticationOptions> options)
+    public AccountController(IOptions<AuthenticationOptions> options, IAntiforgery antiforgery)
     {
         _options = options.Value;
+        _antiforgery = antiforgery;
+    }
+
+    // The client reads a token here and posts it back with the logout form.
+    [HttpGet("antiforgery-token")]
+    public AntiforgeryToken GetAntiforgeryToken()
+    {
+        var tokens = _antiforgery.GetAndStoreTokens(HttpContext);
+        return new AntiforgeryToken { FieldName = tokens.FormFieldName, Value = tokens.RequestToken! };
     }
 
     [HttpGet("auth-schemes")]
@@ -46,10 +57,18 @@ public class AccountController : ControllerBase
             : Challenge(new AuthenticationProperties { RedirectUri = "/" }, scheme);
     }
 
-    [HttpGet("/account/logout")]
-    public async Task Logout(string? redirectUrl)
+    // Signing out changes state, so it is a POST with an antiforgery token: a link on another site cannot sign
+    // the user out. The browser submits it as a form, because the answer is a redirect to the CAS server.
+    [HttpPost("/account/logout")]
+    public async Task<IActionResult> Logout([FromForm] string? redirectUrl)
     {
-        if (string.IsNullOrWhiteSpace(redirectUrl))
+        if (!await _antiforgery.IsRequestValidAsync(HttpContext))
+        {
+            return BadRequest();
+        }
+
+        // Only return to this application: redirectUrl comes from the request.
+        if (string.IsNullOrWhiteSpace(redirectUrl) || !Url.IsLocalUrl(redirectUrl))
         {
             redirectUrl = "/";
         }
@@ -61,7 +80,15 @@ public class AccountController : ControllerBase
         {
             await HttpContext.SignOutAsync(authScheme, properties);
         }
+
+        return new EmptyResult();
     }
+}
+
+public class AntiforgeryToken
+{
+    public string FieldName { get; set; } = default!;
+    public string Value { get; set; } = default!;
 }
 
 public class UserProfile

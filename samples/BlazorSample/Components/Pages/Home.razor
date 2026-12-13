@@ -19,7 +19,10 @@
                 }
             </dl>
         </details>
-        <a class="btn btn-danger" href="/Account/Logout">Logout</a>
+        <form method="post" action="/Account/Logout">
+            <AntiforgeryToken />
+            <button type="submit" class="btn btn-danger">Logout</button>
+        </form>
     </Authorized>
     <NotAuthorized>
         <h1>Hello, anonymous</h1>

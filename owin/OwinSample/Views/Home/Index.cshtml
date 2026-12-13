@@ -33,7 +33,11 @@
         </details>
     }
 
-    @Html.ActionLink("Logout", "Logout", "Account", null, new { @class = "btn btn-danger" })
+    using (Html.BeginForm("Logout", "Account", FormMethod.Post))
+    {
+        @Html.AntiForgeryToken()
+        <button type="submit" class="btn btn-danger">Logout</button>
+    }
 }
 else
 {

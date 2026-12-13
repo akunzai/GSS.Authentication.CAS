@@ -223,9 +223,16 @@ if (singleLogout)
     {
         var trustedAddresses = await Dns.GetHostAddressesAsync(
             new Uri(builder.Configuration["CAS:ServerUrlBase"]!).Host);
-        singleLogoutOptions.IsTrustedRequest = context => context.Connection.RemoteIpAddress != null
-                                                          && trustedAddresses.Contains(
-                                                              context.Connection.RemoteIpAddress);
+        // The addresses are a snapshot taken at startup: restart, or resolve on a timer, when the CAS server's
+        // address can change.
+        singleLogoutOptions.IsTrustedRequest = context =>
+        {
+            var remote = context.Connection.RemoteIpAddress;
+            if (remote == null)
+                return false;
+            // On a dual-stack socket an IPv4 caller shows up as ::ffff:a.b.c.d
+            return trustedAddresses.Contains(remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote);
+        };
     }
 
     app.UseCasSingleLogout(options: singleLogoutOptions);

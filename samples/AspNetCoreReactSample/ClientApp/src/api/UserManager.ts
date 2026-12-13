@@ -21,7 +21,20 @@ export class UserManager {
   }
 
   public async signOut(): Promise<void> {
-    const logoutUrl = '/account/logout';
-    window.location.assign(logoutUrl);
+    // Logout is a form POST with an antiforgery token, not a link: the server answers with a redirect to the
+    // CAS server, and a GET would let any other site sign the user out.
+    const token = await fetchJson<{ fieldName: string; value: string }>(
+      '/api/account/antiforgery-token',
+    );
+    const form = document.createElement('form');
+    form.method = 'post';
+    form.action = '/account/logout';
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = token.fieldName;
+    input.value = token.value;
+    form.appendChild(input);
+    document.body.appendChild(form);
+    form.submit();
   }
 }

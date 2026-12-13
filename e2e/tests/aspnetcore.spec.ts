@@ -49,7 +49,7 @@ test('authenticated user can logout', async ({ page, baseURL }) => {
   test.skip(!loggedIn, 'CAS authentication scheme not available');
 
   await page.goto('/');
-  await page.getByRole('link', { name: 'Logout' }).click();
+  await page.getByRole('button', { name: 'Logout' }).click();
   await page.waitForLoadState('networkidle', { timeout: 15000 });
 
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Hello, anonymous');

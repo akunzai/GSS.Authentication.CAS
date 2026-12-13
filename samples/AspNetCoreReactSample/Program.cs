@@ -19,6 +19,8 @@ if (!string.IsNullOrEmpty(proxyTarget))
     Environment.SetEnvironmentVariable("PROXY_TARGET", proxyTarget);
 }
 builder.Services.AddControllers();
+// For the logout form, see AccountController.
+builder.Services.AddAntiforgery();
 builder.Services.AddAuthorization(options =>
 {
     // Globally Require Authenticated Users

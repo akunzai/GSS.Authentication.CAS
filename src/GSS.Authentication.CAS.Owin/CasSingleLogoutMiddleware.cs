@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Threading.Tasks;
 using System.Xml;
 using System.Xml.Linq;
@@ -55,7 +56,7 @@ namespace GSS.Authentication.CAS.Owin
         public override async Task Invoke(IOwinContext context)
         {
             if (context.Request.Method.Equals(HttpMethod.Post.Method, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(context.Request.ContentType, RequestContentType, StringComparison.OrdinalIgnoreCase)
+                && IsFormUrlEncoded(context.Request.ContentType)
                 && _options.IsTrustedRequest(context))
             {
                 var formData = await context.Request.ReadFormAsync().ConfigureAwait(false);
@@ -71,6 +72,15 @@ namespace GSS.Authentication.CAS.Owin
             }
 
             await Next.Invoke(context).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Compares the media type only, so a header carrying parameters (<c>; charset=UTF-8</c>) still matches.
+        /// </summary>
+        private static bool IsFormUrlEncoded(string? contentType)
+        {
+            return MediaTypeHeaderValue.TryParse(contentType, out var parsed)
+                   && string.Equals(parsed.MediaType, RequestContentType, StringComparison.OrdinalIgnoreCase);
         }
 
         private string ExtractServiceTicketFromLogoutRequest(string text)

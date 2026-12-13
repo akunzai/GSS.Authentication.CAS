@@ -1,4 +1,5 @@
 using System;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -86,6 +87,60 @@ public class CasSingleLogoutMiddlewareTests
         // Assert
         Assert.Equal(_options.CacheKeyFactory(ticket), removedTicket);
         await cache.Received(1).RemoveAsync(_options.CacheKeyFactory(ticket), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("application/x-www-form-urlencoded; charset=UTF-8")]
+    [InlineData("application/x-www-form-urlencoded;charset=utf-8")]
+    [InlineData("Application/X-WWW-Form-Urlencoded")]
+    public async Task WithFormUrlEncodedLogoutRequestAndContentTypeParameters_ShouldRemoveTicket(string contentType)
+    {
+        // Arrange
+        var cache = Substitute.For<IDistributedCache>();
+        using var host = CreateHost(cache);
+        var server = host.GetTestServer();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        using var client = server.CreateClient();
+        var ticket = Guid.NewGuid().ToString();
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["logoutRequest"] =
+                $@"<samlp:LogoutRequest xmlns:samlp=""urn:oasis:names:tc:SAML:2.0:protocol"" ID=""{Guid.NewGuid()}"" Version=""2.0"" IssueInstant=""{DateTime.UtcNow:o}"">
+    <samlp:SessionIndex>{ticket}</samlp:SessionIndex></samlp:LogoutRequest>"
+        });
+        content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
+
+        // Act
+        using var response = await client.PostAsync("/", content, TestContext.Current.CancellationToken);
+
+        // Assert
+        await cache.Received(1).RemoveAsync(_options.CacheKeyFactory(ticket), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("multipart/form-data; boundary=x")]
+    [InlineData("text/plain; charset=UTF-8")]
+    public async Task WithOtherContentType_ShouldNotRemoveTicket(string contentType)
+    {
+        // Arrange
+        var cache = Substitute.For<IDistributedCache>();
+        using var host = CreateHost(cache);
+        var server = host.GetTestServer();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        using var client = server.CreateClient();
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["logoutRequest"] =
+                $@"<samlp:LogoutRequest xmlns:samlp=""urn:oasis:names:tc:SAML:2.0:protocol"" ID=""{Guid.NewGuid()}"" Version=""2.0"" IssueInstant=""{DateTime.UtcNow:o}"">
+    <samlp:SessionIndex>{Guid.NewGuid()}</samlp:SessionIndex></samlp:LogoutRequest>"
+        });
+        content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
+
+        // Act
+        using var response = await client.PostAsync("/", content, TestContext.Current.CancellationToken);
+
+        // Assert
+        await cache.DidNotReceive().RemoveAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

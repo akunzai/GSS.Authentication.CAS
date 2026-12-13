@@ -159,7 +159,8 @@ Only `src/**` ships. `samples/**`, `owin/OwinSample/**`, `test/**`, `owin/*.Test
     `ExtractServiceTicketFromLogoutRequest`.
     The document is parsed with DTDs prohibited, and a form body above 1 MB is not read: by declared length on
     both stacks, and on OWIN also by a bounded read-ahead when no length is declared. On ASP.NET Core a body
-    without a declared length is bounded by the application's `FormOptions` and the server's request limit.
+    without a declared length is not checked: the server's request body limit and the application's
+    `FormOptions` are its only bounds.
 - sinks: `XDocument.Load` over an `XmlReader` that prohibits DTDs; session-store `RemoveAsync`.
 
 ### S4 Session ticket store

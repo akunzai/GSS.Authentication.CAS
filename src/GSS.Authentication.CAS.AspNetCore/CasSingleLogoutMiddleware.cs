@@ -85,8 +85,8 @@ public class CasSingleLogoutMiddleware
         await _next.Invoke(context).ConfigureAwait(false);
     }
 
-    // A body without a declared length (chunked) is still bounded by the application's FormOptions and by the
-    // server's request body limit.
+    // A body without a declared length (chunked) is not checked here: the server's request body limit (30 MB by
+    // default on Kestrel) and the application's FormOptions are what bound it.
     private bool IsWithinFormLimit(HttpContext context)
     {
         if (context.Request.ContentLength is not > MaxFormLength)

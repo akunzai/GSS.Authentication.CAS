@@ -202,6 +202,26 @@ namespace GSS.Authentication.CAS.Owin.Tests
             Assert.Equal(form.Length.ToString(), await response.Content.ReadAsStringAsync());
         }
 
+        [Theory]
+        [InlineData(0, true)]
+        [InlineData(1, false)]
+        public async Task WithoutContentLength_ShouldAcceptABodyUpToTheLimitOnly(int bytesOverLimit, bool removed)
+        {
+            // Arrange
+            var cache = Substitute.For<IDistributedCache>();
+            using var server = CreateEchoServer(cache);
+            var form = "logoutRequest=" + Uri.EscapeDataString(@"<samlp:LogoutRequest xmlns:samlp=""urn:oasis:names:tc:SAML:2.0:protocol""><samlp:SessionIndex>ST-1</samlp:SessionIndex></samlp:LogoutRequest>") + "&padding=";
+            form += new string('x', 1024 * 1024 + bytesOverLimit - form.Length);
+            using var content = new UnknownLengthFormContent(form);
+
+            // Act
+            using var response = await server.HttpClient.PostAsync("/", content, TestContext.Current.CancellationToken);
+
+            // Assert
+            await cache.Received(removed ? 1 : 0).RemoveAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+            Assert.Equal(form.Length.ToString(), await response.Content.ReadAsStringAsync());
+        }
+
         [Fact]
         public async Task WithUntrustedRequest_ShouldNotRemoveTicket()
         {

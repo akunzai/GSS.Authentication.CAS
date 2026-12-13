@@ -113,8 +113,11 @@ namespace GSS.Authentication.CAS.Owin
             var readAhead = new MemoryStream();
             var chunk = new byte[8192];
             int read;
+            // One byte past the limit is enough to know the body is too large.
             while (readAhead.Length <= MaxFormLength
-                   && (read = await body.ReadAsync(chunk, 0, chunk.Length, context.Request.CallCancelled)
+                   && (read = await body.ReadAsync(chunk, 0,
+                           (int)Math.Min(chunk.Length, MaxFormLength + 1 - readAhead.Length),
+                           context.Request.CallCancelled)
                        .ConfigureAwait(false)) > 0)
             {
                 readAhead.Write(chunk, 0, read);

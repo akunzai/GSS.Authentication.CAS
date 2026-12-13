@@ -40,6 +40,21 @@ public class CasAuthenticationOptions : RemoteAuthenticationOptions, ICasOptions
     public string SignedOutRedirectUri { get; set; } = "/";
 
     /// <summary>
+    /// The public base URL of this application (scheme, host and path base), for example
+    /// <c>https://app.example.org/base</c>. When set, every URL the handler gives to the CAS server or redirects
+    /// to is built from it: the login callback, the <c>service</c> sent with ticket validation, the
+    /// <c>pgtUrl</c>, and the sign-out callback. Must be an absolute http or https URL without user information,
+    /// a query or a fragment.
+    /// </summary>
+    /// <remarks>
+    /// When unset (the default) those URLs are built from the scheme, host and path base of the current request.
+    /// The host then comes from the request's <c>Host</c> header, so the deployment must reject unknown hosts
+    /// (<see href="https://learn.microsoft.com/aspnet/core/security/host-filtering">AllowedHosts</see>, or a
+    /// reverse proxy that does) for the <c>service</c> check to mean anything.
+    /// </remarks>
+    public Uri? ServiceUrlBase { get; set; }
+
+    /// <summary>
     /// The request path within the application's base path where CAS will deliver a Proxy Granting Ticket
     /// (<c>pgtId</c>/<c>pgtIou</c>) after successfully validating a service ticket for which a <c>pgtUrl</c> was
     /// requested. Must be reachable over HTTPS by the CAS server. Leave unset (the default) to not request PGTs.
@@ -95,6 +110,17 @@ public class CasAuthenticationOptions : RemoteAuthenticationOptions, ICasOptions
         if (string.IsNullOrWhiteSpace(CasServerUrlBase))
         {
             throw new ArgumentException($"The '{nameof(CasServerUrlBase)}' option must be provided.");
+        }
+
+        if (ServiceUrlBase != null
+            && (!ServiceUrlBase.IsAbsoluteUri
+                || (ServiceUrlBase.Scheme != Uri.UriSchemeHttp && ServiceUrlBase.Scheme != Uri.UriSchemeHttps)
+                || !string.IsNullOrEmpty(ServiceUrlBase.UserInfo)
+                || !string.IsNullOrEmpty(ServiceUrlBase.Query)
+                || !string.IsNullOrEmpty(ServiceUrlBase.Fragment)))
+        {
+            throw new ArgumentException(
+                $"The '{nameof(ServiceUrlBase)}' option must be an absolute http or https URL without user information, a query or a fragment.");
         }
 
         if (Renew && Gateway)

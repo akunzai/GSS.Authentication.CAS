@@ -1,1 +1,3 @@
 #nullable enable
+GSS.Authentication.CAS.AspNetCore.CasAuthenticationOptions.ServiceUrlBase.get -> System.Uri?
+GSS.Authentication.CAS.AspNetCore.CasAuthenticationOptions.ServiceUrlBase.set -> void

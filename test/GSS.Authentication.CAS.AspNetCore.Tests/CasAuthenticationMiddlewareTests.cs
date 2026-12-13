@@ -84,6 +84,87 @@ public class CasAuthenticationMiddlewareTests
     }
 
     [Fact]
+    public async Task SignInChallenge_WithServiceUrlBase_ShouldUseItForServiceUrl()
+    {
+        // Arrange
+        using var host = CreateHost(options =>
+        {
+            options.CasServerUrlBase = CasServerUrlBase;
+            options.ServiceUrlBase = new Uri("https://app.example.org/base/");
+        });
+        var server = host.GetTestServer();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        using var client = server.CreateClient();
+
+        // Act
+        using var response = await client.GetAsync(CookieAuthenticationDefaults.LoginPath,
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        var query = QueryHelpers.ParseQuery(response.Headers.Location?.Query);
+        Assert.StartsWith("https://app.example.org/base/signin-cas?state=",
+            query[Constants.Parameters.Service].ToString());
+    }
+
+    [Fact]
+    public async Task SignInCallback_WithServiceUrlBase_ShouldValidateAgainstItRegardlessOfRequestHost()
+    {
+        // Arrange
+        var ticketValidator = Substitute.For<IServiceTicketValidator>();
+        var ticket = Guid.NewGuid().ToString();
+        var principal = new CasPrincipal(new Assertion(Guid.NewGuid().ToString()), CasDefaults.AuthenticationType);
+        ticketValidator
+            .ValidateAsync(ticket, Arg.Any<string>(), Arg.Any<CancellationToken>(), Arg.Any<string>())
+            .Returns(Task.FromResult<ICasPrincipal?>(principal));
+        using var host = CreateHost(options =>
+        {
+            options.ServiceTicketValidator = ticketValidator;
+            options.CasServerUrlBase = CasServerUrlBase;
+            options.ServiceUrlBase = new Uri("https://app.example.org/base");
+            options.ProxyCallbackPath = "/proxyCallback";
+        });
+        var server = host.GetTestServer();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        using var client = server.CreateClient();
+        using var challengeResponse =
+            await client.GetAsync(CookieAuthenticationDefaults.LoginPath, TestContext.Current.CancellationToken);
+        var query = QueryHelpers.ParseQuery(challengeResponse.Headers.Location?.Query);
+        var service = query[Constants.Parameters.Service].ToString();
+        var callbackUrl = QueryHelpers.AddQueryString(
+            "http://other.example.net/signin-cas" + new Uri(service).Query, Constants.Parameters.Ticket, ticket);
+
+        // Act
+        using var signInRequest = challengeResponse.GetRequestWithCookies(callbackUrl);
+        await client.SendAsync(signInRequest, TestContext.Current.CancellationToken);
+
+        // Assert
+        await ticketValidator.Received(1).ValidateAsync(ticket, service, Arg.Any<CancellationToken>(),
+            "https://app.example.org/base/proxyCallback");
+    }
+
+    [Fact]
+    public async Task SignOut_WithServiceUrlBase_ShouldUseItForSignedOutCallback()
+    {
+        // Arrange
+        using var host = CreateHost(options =>
+        {
+            options.CasServerUrlBase = CasServerUrlBase;
+            options.ServiceUrlBase = new Uri("https://app.example.org/base");
+        });
+        var server = host.GetTestServer();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        using var client = server.CreateClient();
+
+        // Act
+        using var response = await client.GetAsync("/cas-signout", TestContext.Current.CancellationToken);
+
+        // Assert
+        var query = QueryHelpers.ParseQuery(response.Headers.Location?.Query);
+        Assert.StartsWith("https://app.example.org/base/signout-callback-cas?state=",
+            query[Constants.Parameters.Service].ToString());
+    }
+
+    [Fact]
     public async Task SignInChallenge_WithTrailingSlashInCasServerUrlBase_ShouldNotProduceDoubleSlash()
     {
         // Arrange

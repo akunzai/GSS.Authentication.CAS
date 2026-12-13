@@ -109,8 +109,9 @@ Only `src/**` ships. `samples/**`, `owin/OwinSample/**`, `test/**`, `owin/*.Test
   - I2 The correlation id in `state` is checked against the correlation cookie before the ticket is sent for
     validation. Enforced: same two methods, `ValidateCorrelationId`.
   - I3 The `service` value sent for validation is rebuilt from the callback path and the same `state`, never taken
-    from a query parameter. Its scheme and host come from the request, or from `ServiceUrlBase` on OWIN when set.
-    Enforced: same two methods, `BuildRedirectUri`.
+    from a query parameter. Its scheme and host come from `ServiceUrlBase` when set,
+    otherwise from the request. Enforced: same two methods, `BuildServiceUri` (ASP.NET Core) and
+    `BuildRedirectUri` (OWIN).
   - I4 A redirect after sign-out goes only to the `RedirectUri` of an unprotected `state` or to the configured
     `SignedOutRedirectUri`. Enforced: `HandleSignOutCallbackAsync` in both handlers.
   - I5 No identity is signed in unless the validator returned a non-null principal. Enforced:

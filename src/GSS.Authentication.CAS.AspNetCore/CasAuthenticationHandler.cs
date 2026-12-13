@@ -114,7 +114,7 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
             new HostString(casUrl.Host, casUrl.Port),
             casUrl.LocalPath, Constants.Paths.Logout,
             QueryString.Create(Constants.Parameters.Service,
-                QueryHelpers.AddQueryString(BuildRedirectUri(Options.SignedOutCallbackPath), State,
+                QueryHelpers.AddQueryString(BuildServiceUri(Options.SignedOutCallbackPath), State,
                     Options.StateDataFormat.Protect(properties))));
         var redirectContext = new CasRedirectContext(Context, Scheme, Options, properties, redirectUri);
 
@@ -151,7 +151,7 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
             properties.RedirectUri = OriginalPathBase + OriginalPath + Request.QueryString;
         }
 
-        var callbackUri = BuildRedirectUri(Options.CallbackPath);
+        var callbackUri = BuildServiceUri(Options.CallbackPath);
 
         // CSRF
         GenerateCorrelationId(properties);
@@ -216,9 +216,9 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
             return HandleRequestResult.Fail("Missing ticket parameter from query");
         }
 
-        var callbackUri = BuildRedirectUri($"{Options.CallbackPath}?{State}={Uri.EscapeDataString(state!)}");
+        var callbackUri = BuildServiceUri($"{Options.CallbackPath}?{State}={Uri.EscapeDataString(state!)}");
         var proxyCallbackUrl = Options.ProxyCallbackPath.HasValue
-            ? BuildRedirectUri(Options.ProxyCallbackPath)
+            ? BuildServiceUri(Options.ProxyCallbackPath)
             : null;
         if (proxyCallbackUrl != null && !proxyCallbackUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
@@ -274,6 +274,17 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
     }
 
     /// <summary>
+    /// Builds an absolute URL of this application from <see cref="CasAuthenticationOptions.ServiceUrlBase"/> when
+    /// it is set, so the URL does not depend on the Host header of the current request; otherwise from the request.
+    /// </summary>
+    private string BuildServiceUri(string targetPath)
+    {
+        return Options.ServiceUrlBase != null
+            ? Options.ServiceUrlBase.AbsoluteUri.TrimEnd('/') + targetPath
+            : BuildRedirectUri(targetPath);
+    }
+
+    /// <summary>
     /// Build a redirect path if the given path is a relative path.
     /// </summary>
     private string BuildRedirectUriIfRelative(string uriString)
@@ -285,6 +296,6 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
 
         return Uri.TryCreate(uriString, UriKind.Absolute, out _)
             ? uriString
-            : BuildRedirectUri(uriString);
+            : BuildServiceUri(uriString);
     }
 }

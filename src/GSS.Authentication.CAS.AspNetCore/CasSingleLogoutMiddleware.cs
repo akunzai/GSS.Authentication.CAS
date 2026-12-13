@@ -36,6 +36,10 @@ public class CasSingleLogoutMiddleware
 {
     private const string RequestContentType = "application/x-www-form-urlencoded";
     private const string LogoutRequest = "logoutRequest";
+
+    // A logout request is a few hundred bytes. This middleware sees every form post of the application, so it
+    // leaves anything larger alone instead of parsing it.
+    private const long MaxFormLength = 1024 * 1024;
     private static readonly XmlNamespaceManager _xmlNamespaceManager = InitializeXmlNamespaceManager();
     private static readonly XmlReaderSettings XmlReaderSettings = new()
     {
@@ -60,7 +64,8 @@ public class CasSingleLogoutMiddleware
     {
         if (context.Request.Method.Equals(HttpMethod.Post.Method, StringComparison.OrdinalIgnoreCase)
             && IsFormUrlEncoded(context.Request.ContentType)
-            && IsTrusted(context))
+            && IsTrusted(context)
+            && IsWithinFormLimit(context))
         {
             var formData = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
             if (formData.ContainsKey(LogoutRequest))
@@ -78,6 +83,20 @@ public class CasSingleLogoutMiddleware
         }
 
         await _next.Invoke(context).ConfigureAwait(false);
+    }
+
+    // A body without a declared length (chunked) is not checked here: the server's request body limit (30 MB by
+    // default on Kestrel) and the application's FormOptions are what bound it.
+    private bool IsWithinFormLimit(HttpContext context)
+    {
+        if (context.Request.ContentLength is not > MaxFormLength)
+        {
+            return true;
+        }
+
+        _logger.LogDebug("Ignored a form POST of {ContentLength} bytes: too large to be a logout request.",
+            context.Request.ContentLength);
+        return false;
     }
 
     private bool IsTrusted(HttpContext context)

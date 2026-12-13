@@ -1,8 +1,10 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
 using System.Xml.Linq;
@@ -37,6 +39,10 @@ namespace GSS.Authentication.CAS.Owin
     {
         private const string RequestContentType = "application/x-www-form-urlencoded";
         private const string LogoutRequest = "logoutRequest";
+
+        // A logout request is a few hundred bytes. This middleware sees every form post of the application and
+        // Katana reads a form into memory without a limit of its own, so anything larger is left alone.
+        private const int MaxFormLength = 1024 * 1024;
         private static readonly XmlNamespaceManager _xmlNamespaceManager = InitializeXmlNamespaceManager();
         private static readonly XmlReaderSettings XmlReaderSettings = new()
         {
@@ -63,9 +69,16 @@ namespace GSS.Authentication.CAS.Owin
         {
             if (context.Request.Method.Equals(HttpMethod.Post.Method, StringComparison.OrdinalIgnoreCase)
                 && IsFormUrlEncoded(context.Request.ContentType)
-                && IsTrusted(context))
+                && IsTrusted(context)
+                && await IsWithinFormLimitAsync(context).ConfigureAwait(false))
             {
                 var formData = await context.Request.ReadFormAsync().ConfigureAwait(false);
+                if (context.Request.Body is ReadAheadStream replay)
+                {
+                    // Give the application the body this middleware read ahead, from its first byte.
+                    replay.Rewind();
+                }
+
                 var logoutRequest = formData.FirstOrDefault(x => x.Key == LogoutRequest).Value?[0] ?? string.Empty;
                 if (!string.IsNullOrEmpty(logoutRequest))
                 {
@@ -78,6 +91,47 @@ namespace GSS.Authentication.CAS.Owin
             }
 
             await Next.Invoke(context).ConfigureAwait(false);
+        }
+
+        private async Task<bool> IsWithinFormLimitAsync(IOwinContext context)
+        {
+            var declared = context.Request.Headers.Get("Content-Length");
+            if (long.TryParse(declared, NumberStyles.None, CultureInfo.InvariantCulture, out var contentLength))
+            {
+                if (contentLength <= MaxFormLength)
+                {
+                    return true;
+                }
+
+                _logger.WriteVerbose($"Ignored a form POST of {contentLength} bytes: too large to be a logout request.");
+                return false;
+            }
+
+            // No declared length (chunked transfer): read ahead up to the limit, then hand the application a body
+            // that still starts at the first byte.
+            var body = context.Request.Body;
+            var readAhead = new MemoryStream();
+            var chunk = new byte[8192];
+            int read;
+            // One byte past the limit is enough to know the body is too large.
+            while (readAhead.Length <= MaxFormLength
+                   && (read = await body.ReadAsync(chunk, 0,
+                           (int)Math.Min(chunk.Length, MaxFormLength + 1 - readAhead.Length),
+                           context.Request.CallCancelled)
+                       .ConfigureAwait(false)) > 0)
+            {
+                readAhead.Write(chunk, 0, read);
+            }
+
+            readAhead.Position = 0;
+            context.Request.Body = new ReadAheadStream(readAhead, body);
+            if (readAhead.Length <= MaxFormLength)
+            {
+                return true;
+            }
+
+            _logger.WriteVerbose("Ignored a form POST without a declared length: too large to be a logout request.");
+            return false;
         }
 
         private bool IsTrusted(IOwinContext context)
@@ -142,6 +196,57 @@ namespace GSS.Authentication.CAS.Owin
             var namespaceManager = new XmlNamespaceManager(new NameTable());
             namespaceManager.AddNamespace("samlp", "urn:oasis:names:tc:SAML:2.0:protocol");
             return namespaceManager;
+        }
+
+        /// <summary>
+        /// Replays the bytes already read from a request body, then continues with the rest of it.
+        /// </summary>
+        private sealed class ReadAheadStream : Stream
+        {
+            private readonly Stream _readAhead;
+            private readonly Stream _rest;
+
+            public ReadAheadStream(Stream readAhead, Stream rest)
+            {
+                _readAhead = readAhead;
+                _rest = rest;
+            }
+
+            public void Rewind() => _readAhead.Position = 0;
+
+            public override bool CanRead => true;
+            public override bool CanSeek => false;
+            public override bool CanWrite => false;
+            public override long Length => throw new NotSupportedException();
+
+            public override long Position
+            {
+                get => throw new NotSupportedException();
+                set => throw new NotSupportedException();
+            }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                var read = _readAhead.Read(buffer, offset, count);
+                return read > 0 ? read : _rest.Read(buffer, offset, count);
+            }
+
+            public override async Task<int> ReadAsync(byte[] buffer, int offset, int count,
+                CancellationToken cancellationToken)
+            {
+                var read = _readAhead.Read(buffer, offset, count);
+                return read > 0
+                    ? read
+                    : await _rest.ReadAsync(buffer, offset, count, cancellationToken).ConfigureAwait(false);
+            }
+
+            public override void Flush()
+            {
+            }
+
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         }
     }
 }

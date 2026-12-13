@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Net.Http;
 using System.Text;
 
@@ -36,15 +37,30 @@ namespace GSS.Authentication.CAS
                 return string.Empty;
             var source = text!.Trim();
             var length = Math.Min(source.Length, MaxMessageLength);
+            // Do not cut a surrogate pair in half.
+            if (length < source.Length && char.IsHighSurrogate(source[length - 1]))
+                length--;
             var builder = new StringBuilder(length + 1);
             for (var i = 0; i < length; i++)
             {
-                builder.Append(char.IsControl(source[i]) ? ' ' : source[i]);
+                builder.Append(BreaksOrHidesText(source[i]) ? ' ' : source[i]);
             }
 
             if (source.Length > MaxMessageLength)
                 builder.Append('…');
             return builder.ToString();
+        }
+
+        // Control characters, the Unicode line and paragraph separators (U+2028, U+2029) that some log viewers
+        // break on, and format characters such as the bidirectional overrides.
+        private static bool BreaksOrHidesText(char c)
+        {
+            if (char.IsControl(c))
+                return true;
+            var category = char.GetUnicodeCategory(c);
+            return category == UnicodeCategory.LineSeparator
+                   || category == UnicodeCategory.ParagraphSeparator
+                   || category == UnicodeCategory.Format;
         }
     }
 }

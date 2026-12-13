@@ -66,7 +66,8 @@ namespace GSS.Authentication.CAS.Validation
             var failureElement = doc.Element(_authenticationFailure);
             if (failureElement != null)
             {
-                throw new AuthenticationException(BackchannelDefaults.Describe(failureElement.Value));
+                var failure = BackchannelDefaults.Describe(failureElement.Value);
+                throw new AuthenticationException(failure.Length == 0 ? "Ticket validation failed" : failure);
             }
 
             /* On ticket validation success

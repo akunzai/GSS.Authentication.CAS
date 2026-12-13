@@ -352,7 +352,8 @@ public class Cas20ServiceTicketValidationTests
     public async Task ValidateServiceTicketWithLongMultilineFailure_ShouldThrowWithSingleLineBoundedMessage()
     {
         // Arrange
-        var failure = "Ticket not recognized\r\n2026-01-01 forged log line " + new string('x', 2000);
+        // 255 characters come first, so the cut at 256 falls between the two halves of the emoji
+        var failure = "Ticket not recognized\r\nforged\u2028line\u202Ehidden " + new string('x', 214) + "\U0001F600" + new string('y', 500);
         var mockHttp = new MockHttpMessageHandler();
         mockHttp.When(HttpMethod.Get, $"{_options.CasServerUrlBase}/serviceValidate")
             .Respond(new StringContent(
@@ -366,7 +367,8 @@ public class Cas20ServiceTicketValidationTests
 
         // Assert
         Assert.StartsWith("Ticket not recognized", exception.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain(exception.Message, c => char.IsControl(c));
-        Assert.True(exception.Message.Length <= 300, $"length was {exception.Message.Length}");
+        Assert.DoesNotContain(exception.Message, c => char.IsControl(c) || c is '\u2028' or '\u202E');
+        Assert.DoesNotContain(exception.Message, c => char.IsSurrogate(c));
+        Assert.True(exception.Message.Length <= 257, $"length was {exception.Message.Length}");
     }
 }

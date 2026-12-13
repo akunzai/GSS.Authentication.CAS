@@ -1,7 +1,13 @@
 using System;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using GSS.Authentication.CAS.Validation;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
 using Xunit;
 
 namespace GSS.Authentication.CAS.AspNetCore.Tests;
@@ -23,6 +29,43 @@ public class CasAuthenticationOptionsTests
         Assert.Equal("/", options.SignedOutRedirectUri);
         Assert.NotNull(options.Events);
         Assert.IsType<CasEvents>(options.Events);
+    }
+
+    [Fact]
+    public async Task Renew_ShouldBeSentWithTicketValidation()
+    {
+        // Arrange
+        var options = new CasAuthenticationOptions { CasServerUrlBase = "https://cas.example.org/cas", Renew = true };
+        var handler = new RecordingHandler();
+        var validator = new Cas30ServiceTicketValidator(options, new HttpClient(handler));
+
+        // Act
+        var principal = await validator.ValidateAsync("ST-1", "https://dev.example.test/signin-cas",
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.NotNull(principal);
+        var query = QueryHelpers.ParseQuery(handler.RequestUri!.Query);
+        Assert.Equal("true", query[Constants.Parameters.Renew]);
+    }
+
+    private sealed class RecordingHandler : HttpMessageHandler
+    {
+        public Uri? RequestUri { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            RequestUri = request.RequestUri;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(@"<cas:serviceResponse xmlns:cas=""http://www.yale.edu/tp/cas"">
+    <cas:authenticationSuccess>
+        <cas:user>username</cas:user>
+    </cas:authenticationSuccess>
+</cas:serviceResponse>", Encoding.UTF8, "application/xml")
+            });
+        }
     }
 
     [Fact]

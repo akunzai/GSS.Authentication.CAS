@@ -36,6 +36,29 @@ public class Cas10ServiceTicketValidationTests
     }
 
     [Fact]
+    public async Task ValidateServiceTicketWithRenew_ShouldAppendRenewParameter()
+    {
+        // Arrange
+        var options = new CasOptions { CasServerUrlBase = "https://cas.example.org/cas", Renew = true };
+        var ticket = Guid.NewGuid().ToString();
+        var mockHttp = new MockHttpMessageHandler();
+        mockHttp.Expect(HttpMethod.Get, $"{options.CasServerUrlBase}/validate")
+            .WithExactQueryString(new Dictionary<string, string>
+            {
+                ["ticket"] = ticket, ["service"] = ServiceUrl, ["renew"] = "true"
+            })
+            .Respond("plain/text", "yes\nusername");
+        var validator = new Cas10ServiceTicketValidator(options, new HttpClient(mockHttp));
+
+        // Act
+        var principal = await validator.ValidateAsync(ticket, ServiceUrl, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.NotNull(principal);
+        mockHttp.VerifyNoOutstandingExpectation();
+    }
+
+    [Fact]
     public async Task ValidateServiceTicketWithServiceParameter_ShouldSupportEncodedParameters()
     {
         // Arrange

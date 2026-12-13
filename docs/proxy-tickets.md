@@ -57,6 +57,9 @@ A service receiving a PT validates it against a proxy endpoint rather than the p
 options.ServiceTicketValidator = new Cas30ProxyTicketValidator(options);
 ```
 
+With `Renew` set, the validation request carries `renew=true` here as well, so CAS rejects proxy tickets: a proxy
+ticket is never issued from primary credentials. Leave `Renew` off on a service that accepts them.
+
 `Assertion.Proxies` then carries the chain of proxying services, most-recently-visited first. Check it if the
 service should only accept calls proxied through known intermediaries.
 

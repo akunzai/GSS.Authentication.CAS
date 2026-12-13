@@ -20,6 +20,8 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
     // The specification asks services to accept tickets of up to 256 characters (§3.3, §3.4) and sets no upper
     // limit, so allow some room above that while keeping what an anonymous caller can store small.
     private const int MaxProxyGrantingTicketLength = 1024;
+    private const string StatePurposeKey = ".cas.purpose";
+    private const string SignOutPurpose = "signout";
 
 #if NET8_0_OR_GREATER
     public CasAuthenticationHandler(
@@ -119,9 +121,13 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
             properties.RedirectUri = BuildRedirectUriIfRelative(Options.SignedOutRedirectUri);
             if (string.IsNullOrWhiteSpace(properties.RedirectUri))
             {
-                properties.RedirectUri = OriginalPathBase + OriginalPath + Request.QueryString;
+                properties.RedirectUri = BuildCurrentUri();
             }
         }
+
+        // Sign-in and sign-out states share one data protector. Mark this one, so the sign-out callback does not
+        // follow the RedirectUri of a state that was issued for something else.
+        properties.Items[StatePurposeKey] = SignOutPurpose;
 
         var casUrl = new Uri(Options.CasServerUrlBase);
         var redirectUri = UriHelper.BuildAbsolute(
@@ -148,12 +154,34 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
         Response.Redirect(redirectContext.RedirectUri);
     }
 
+    /// <summary>
+    /// The current request as a value to come back to: its path and query. Leading slashes and backslashes are
+    /// reduced to one slash, because a browser reads a Location that starts with <c>//</c> or <c>/\</c> as a URL
+    /// on another host.
+    /// </summary>
+    private string BuildCurrentUri()
+    {
+        var pathAndQuery = OriginalPathBase + OriginalPath + Request.QueryString;
+        var leading = 0;
+        while (leading < pathAndQuery.Length && pathAndQuery[leading] is '/' or '\\')
+        {
+            leading++;
+        }
+
+        return leading > 1 ? "/" + pathAndQuery.Substring(leading) : pathAndQuery;
+    }
+
     private Task<bool> HandleSignOutCallbackAsync()
     {
         var query = Request.Query;
         var state = query[State];
         var properties = Options.StateDataFormat.Unprotect(state);
-        Response.Redirect(!string.IsNullOrEmpty(properties?.RedirectUri)
+        // The callback needs no session and no correlation cookie, so anyone can send a browser here with any
+        // state this application ever issued. Only a state issued by SignOutAsync decides where to go.
+        var issuedForSignOut = properties != null
+                               && properties.Items.TryGetValue(StatePurposeKey, out var purpose)
+                               && string.Equals(purpose, SignOutPurpose, StringComparison.Ordinal);
+        Response.Redirect(issuedForSignOut && !string.IsNullOrEmpty(properties!.RedirectUri)
             ? properties.RedirectUri
             : Options.SignedOutRedirectUri);
         return Task.FromResult(true);
@@ -163,7 +191,7 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
     {
         if (string.IsNullOrEmpty(properties.RedirectUri))
         {
-            properties.RedirectUri = OriginalPathBase + OriginalPath + Request.QueryString;
+            properties.RedirectUri = BuildCurrentUri();
         }
 
         var callbackUri = BuildServiceUri(Options.CallbackPath);

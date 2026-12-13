@@ -1,1 +1,4 @@
 #nullable enable
+GSS.Authentication.CAS.Owin.CasCreatingTicketContext.ProxyGrantingTicket.get -> string?
+GSS.Authentication.CAS.Owin.CasCreatingTicketContext.ProxyGrantingTicket.set -> void
+static GSS.Authentication.CAS.Owin.AuthenticationSessionStoreExtensions.GetProxyGrantingTicket(this Microsoft.Owin.Security.AuthenticationProperties! properties) -> string?

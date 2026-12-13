@@ -1,3 +1,7 @@
 #nullable enable
 GSS.Authentication.CAS.AspNetCore.CasAuthenticationOptions.ServiceUrlBase.get -> System.Uri?
 GSS.Authentication.CAS.AspNetCore.CasAuthenticationOptions.ServiceUrlBase.set -> void
+GSS.Authentication.CAS.AspNetCore.CasCreatingTicketContext.ProxyGrantingTicket.get -> string?
+GSS.Authentication.CAS.AspNetCore.CasCreatingTicketContext.ProxyGrantingTicket.set -> void
+GSS.Authentication.CAS.AspNetCore.ProxyGrantingTicketPropertiesExtensions
+static GSS.Authentication.CAS.AspNetCore.ProxyGrantingTicketPropertiesExtensions.GetProxyGrantingTicket(this Microsoft.AspNetCore.Authentication.AuthenticationProperties! properties) -> string?

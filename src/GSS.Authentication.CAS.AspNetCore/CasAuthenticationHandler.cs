@@ -17,6 +17,10 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
 {
     private const string State = "state";
 
+    // The specification asks services to accept tickets of up to 256 characters (§3.3, §3.4) and sets no upper
+    // limit, so allow some room above that while keeping what an anonymous caller can store small.
+    private const int MaxProxyGrantingTicketLength = 1024;
+
 #if NET8_0_OR_GREATER
     public CasAuthenticationHandler(
         IOptionsMonitor<CasAuthenticationOptions> options,
@@ -72,12 +76,23 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
     /// </summary>
     private async Task<bool> HandleProxyCallbackAsync()
     {
-        var proxyGrantingTicketId = Request.Query[Constants.Parameters.ProxyGrantingTicketId];
-        var proxyGrantingTicketIou = Request.Query[Constants.Parameters.ProxyGrantingTicketIou];
-        if (!string.IsNullOrEmpty(proxyGrantingTicketId) && !string.IsNullOrEmpty(proxyGrantingTicketIou))
+        // CAS delivers the ticket with a GET (§2.5.4). Nothing identifies the caller, so anyone can reach this
+        // endpoint: accept only what CAS sends, and nothing longer than a ticket can reasonably be.
+        // https://apereo.github.io/cas/development/protocol/CAS-Protocol-Specification.html#254-proxy-callback
+        if (!HttpMethods.IsGet(Request.Method))
+        {
+            Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
+            return true;
+        }
+
+        var proxyGrantingTicketId = Request.Query[Constants.Parameters.ProxyGrantingTicketId].ToString();
+        var proxyGrantingTicketIou = Request.Query[Constants.Parameters.ProxyGrantingTicketIou].ToString();
+        if (!string.IsNullOrEmpty(proxyGrantingTicketId) && !string.IsNullOrEmpty(proxyGrantingTicketIou)
+            && proxyGrantingTicketId.Length <= MaxProxyGrantingTicketLength
+            && proxyGrantingTicketIou.Length <= MaxProxyGrantingTicketLength)
         {
             await Options.ProxyGrantingTicketStore
-                .StoreAsync(proxyGrantingTicketIou!, proxyGrantingTicketId!, Context.RequestAborted)
+                .StoreAsync(proxyGrantingTicketIou, proxyGrantingTicketId, Context.RequestAborted)
                 .ConfigureAwait(false);
         }
 
@@ -236,15 +251,22 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
             return HandleRequestResult.Fail($"Missing principal from [{Options.ServiceTicketValidator.GetType().FullName}]");
         }
 
+        var proxyGrantingTicket = await RedeemProxyGrantingTicketAsync(principal.Assertion).ConfigureAwait(false);
+
         if (Options.SaveTokens)
         {
+            // Order matters: SetServiceTicket replaces every stored token.
             properties.SetServiceTicket(serviceTicket!);
+            if (proxyGrantingTicket != null)
+            {
+                properties.SetProxyGrantingTicket(proxyGrantingTicket);
+            }
         }
 
         try
         {
             var ticket = await CreateTicketAsync(principal as ClaimsPrincipal ?? new ClaimsPrincipal(principal),
-                properties, principal.Assertion).ConfigureAwait(false);
+                properties, principal.Assertion, proxyGrantingTicket).ConfigureAwait(false);
             return HandleRequestResult.Success(ticket);
         }
         catch (Exception exception)
@@ -253,11 +275,47 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
         }
     }
 
+    /// <summary>
+    /// Exchanges the PGTIOU from the validation response for the Proxy Granting Ticket that CAS delivered to the
+    /// callback, and takes it out of the store. CAS calls the callback before it answers the validation request
+    /// (§2.5.4), so the ticket is already there; the store only has to hold it for that long.
+    /// </summary>
+    private async Task<string?> RedeemProxyGrantingTicketAsync(Assertion assertion)
+    {
+        var proxyGrantingTicketIou = assertion.ProxyGrantingTicketIou;
+        if (string.IsNullOrEmpty(proxyGrantingTicketIou))
+        {
+            return null;
+        }
+
+        var store = Options.ProxyGrantingTicketStore;
+        try
+        {
+            var proxyGrantingTicket =
+                await store.GetAsync(proxyGrantingTicketIou!, Context.RequestAborted).ConfigureAwait(false);
+            if (proxyGrantingTicket == null)
+            {
+                Logger.LogWarning(
+                    "CAS returned a PGTIOU but no Proxy Granting Ticket for it is in the store; in a multi-instance deployment the callback may have reached another instance, which needs a shared IProxyGrantingTicketStore.");
+                return null;
+            }
+
+            await store.RemoveAsync(proxyGrantingTicketIou!, Context.RequestAborted).ConfigureAwait(false);
+            return proxyGrantingTicket;
+        }
+        // The user is authenticated either way: a failing store costs the proxy ticket, not the sign-in.
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Logger.LogWarning(exception, "Reading the Proxy Granting Ticket from the store failed; signing in without it.");
+            return null;
+        }
+    }
+
     private async Task<AuthenticationTicket> CreateTicketAsync(ClaimsPrincipal principal,
-        AuthenticationProperties properties, Assertion assertion)
+        AuthenticationProperties properties, Assertion assertion, string? proxyGrantingTicket)
     {
         var context = new CasCreatingTicketContext(principal, properties, Context, Scheme, Options, Options.Backchannel,
-            assertion);
+            assertion) { ProxyGrantingTicket = proxyGrantingTicket };
 
         await Events.CreatingTicket(context).ConfigureAwait(false);
 

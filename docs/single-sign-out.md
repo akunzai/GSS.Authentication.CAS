@@ -6,7 +6,9 @@ ended somewhere else.
 ## Sign-out
 
 Signing out of the CAS scheme redirects to the CAS `/logout` endpoint and back to `SignedOutCallbackPath`
-(`/signout-callback-cas` by default), which then forwards to `SignedOutRedirectUri` (`/` by default).
+(`/signout-callback-cas` by default), which then forwards to the `RedirectUri` you passed to sign-out, or to
+`SignedOutRedirectUri` (`/` by default). That `RedirectUri` is followed as given, so check a value that comes
+from the request (`Url.IsLocalUrl`) before you pass it.
 
 `OnRedirectToIdentityProviderForSignOut` can rewrite that redirect, or take it over entirely by calling
 `HandleResponse()`.

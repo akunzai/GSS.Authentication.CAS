@@ -20,6 +20,8 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
     // The specification asks services to accept tickets of up to 256 characters (§3.3, §3.4) and sets no upper
     // limit, so allow some room above that while keeping what an anonymous caller can store small.
     private const int MaxProxyGrantingTicketLength = 1024;
+    private const string StatePurposeKey = ".cas.purpose";
+    private const string SignOutPurpose = "signout";
 
 #if NET8_0_OR_GREATER
     public CasAuthenticationHandler(
@@ -123,6 +125,10 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
             }
         }
 
+        // Sign-in and sign-out states share one data protector. Mark this one, so the sign-out callback does not
+        // follow the RedirectUri of a state that was issued for something else.
+        properties.Items[StatePurposeKey] = SignOutPurpose;
+
         var casUrl = new Uri(Options.CasServerUrlBase);
         var redirectUri = UriHelper.BuildAbsolute(
             casUrl.Scheme,
@@ -153,7 +159,12 @@ public class CasAuthenticationHandler : RemoteAuthenticationHandler<CasAuthentic
         var query = Request.Query;
         var state = query[State];
         var properties = Options.StateDataFormat.Unprotect(state);
-        Response.Redirect(!string.IsNullOrEmpty(properties?.RedirectUri)
+        // The callback needs no session and no correlation cookie, so anyone can send a browser here with any
+        // state this application ever issued. Only a state issued by SignOutAsync decides where to go.
+        var issuedForSignOut = properties != null
+                               && properties.Items.TryGetValue(StatePurposeKey, out var purpose)
+                               && string.Equals(purpose, SignOutPurpose, StringComparison.Ordinal);
+        Response.Redirect(issuedForSignOut && !string.IsNullOrEmpty(properties!.RedirectUri)
             ? properties.RedirectUri
             : Options.SignedOutRedirectUri);
         return Task.FromResult(true);

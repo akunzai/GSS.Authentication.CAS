@@ -18,6 +18,8 @@ namespace GSS.Authentication.CAS.Owin
         // The specification asks services to accept tickets of up to 256 characters (§3.3, §3.4) and sets no upper
         // limit, so allow some room above that while keeping what an anonymous caller can store small.
         private const int MaxProxyGrantingTicketLength = 1024;
+        private const string StatePurposeKey = ".cas.purpose";
+        private const string SignOutPurpose = "signout";
         private readonly ILogger _logger;
 
         public CasAuthenticationHandler(ILogger logger)
@@ -85,8 +87,13 @@ namespace GSS.Authentication.CAS.Owin
             var query = Request.Query;
             var state = query[State];
             var properties = string.IsNullOrEmpty(state) ? null : Options.StateDataFormat.Unprotect(state);
-            Response.Redirect(!string.IsNullOrEmpty(properties?.RedirectUri)
-                ? properties!.RedirectUri
+            // The callback needs no session and no correlation cookie, so anyone can send a browser here with any
+            // state this application ever issued. Only a state issued for sign-out decides where to go.
+            var issuedForSignOut = properties != null
+                                   && properties.Dictionary.TryGetValue(StatePurposeKey, out var purpose)
+                                   && string.Equals(purpose, SignOutPurpose, StringComparison.Ordinal);
+            Response.Redirect(issuedForSignOut && !string.IsNullOrEmpty(properties!.RedirectUri)
+                ? properties.RedirectUri
                 : Options.SignedOutRedirectUri);
             return Task.FromResult(true);
         }
@@ -312,6 +319,10 @@ namespace GSS.Authentication.CAS.Owin
                     properties.RedirectUri = signOut.Properties.RedirectUri;
                 }
 
+                // Sign-in and sign-out states share one data protector. Mark this one, so the sign-out callback
+                // does not follow the RedirectUri of a state that was issued for something else.
+                properties.Dictionary[StatePurposeKey] = SignOutPurpose;
+
                 var returnTo = QueryHelpers.AddQueryString(
                     BuildRedirectUriIfRelative(Options.SignedOutCallbackPath.Value), State,
                     Options.StateDataFormat.Protect(properties));
@@ -344,12 +355,12 @@ namespace GSS.Authentication.CAS.Owin
                         $"'{nameof(Options.Renew)}' and '{nameof(Options.Gateway)}' cannot both be set, per the CAS protocol.");
                 }
 
-                var requestPrefix = Request.Scheme + Uri.SchemeDelimiter + Request.Host;
-
                 var state = challenge.Properties;
                 if (string.IsNullOrEmpty(state.RedirectUri))
                 {
-                    state.RedirectUri = requestPrefix + Request.PathBase + Request.Path + Request.QueryString;
+                    // A path, not an absolute URL: the host of this request comes from its Host header, and it
+                    // does not belong in a value the application later redirects to.
+                    state.RedirectUri = Request.PathBase + Request.Path + Request.QueryString;
                 }
 
                 // Anti-CSRF

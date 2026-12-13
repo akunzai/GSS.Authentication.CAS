@@ -610,7 +610,7 @@ namespace GSS.Authentication.CAS.Owin.Tests
 
             // Assert
             Assert.Equal(HttpStatusCode.Found, signInResponse.StatusCode);
-            Assert.Equal("http://localhost/challenge", signInResponse.Headers.Location.OriginalString);
+            Assert.Equal("/challenge", signInResponse.Headers.Location.OriginalString);
         }
 
         [Fact]
@@ -843,6 +843,32 @@ namespace GSS.Authentication.CAS.Owin.Tests
             // Assert
             Assert.Equal(HttpStatusCode.Found, callbackResponse.StatusCode);
             Assert.Equal(signedOutRedirectUri, callbackResponse.Headers.Location.AbsoluteUri);
+        }
+
+        [Fact]
+        public async Task SingleSignOutCallback_WithSignInState_ShouldRedirectToSignedOutRedirectUri()
+        {
+            // Arrange: a state issued for a sign-in challenge, replayed at the sign-out callback
+            const string signedOutRedirectUri = "/logged-out";
+            using var server = CreateServer(options =>
+            {
+                options.CasServerUrlBase = CasServerUrlBase;
+                options.SignedOutRedirectUri = signedOutRedirectUri;
+            });
+            using var challengeResponse = await server.HttpClient.GetAsync("/challenge", TestContext.Current.CancellationToken);
+            var loginQuery = QueryHelpers.ParseQuery(challengeResponse.Headers.Location.Query);
+            var signInState = QueryHelpers.ParseQuery(new Uri(loginQuery[Constants.Parameters.Service].ToString()).Query)
+                ["state"].ToString();
+            Assert.NotEmpty(signInState);
+
+            // Act
+            using var response = await server.HttpClient.GetAsync(
+                QueryHelpers.AddQueryString("/signout-callback-cas", "state", signInState),
+                TestContext.Current.CancellationToken);
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+            Assert.Equal(signedOutRedirectUri, response.Headers.Location.OriginalString);
         }
 
         [Fact]

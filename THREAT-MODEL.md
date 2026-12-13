@@ -112,8 +112,10 @@ Only `src/**` ships. `samples/**`, `owin/OwinSample/**`, `test/**`, `owin/*.Test
     from a query parameter. Its scheme and host come from `ServiceUrlBase` when set,
     otherwise from the request. Enforced: same two methods, `BuildServiceUri` (ASP.NET Core) and
     `BuildRedirectUri` (OWIN).
-  - I4 A redirect after sign-out goes only to the `RedirectUri` of an unprotected `state` or to the configured
-    `SignedOutRedirectUri`. Enforced: `HandleSignOutCallbackAsync` in both handlers.
+  - I4 A redirect after sign-out goes only to the `RedirectUri` of an unprotected `state` that was issued for
+    sign-out, or to the configured `SignedOutRedirectUri`. Enforced: `HandleSignOutCallbackAsync` in both
+    handlers, which requires the purpose entry the sign-out path adds. The `RedirectUri` itself is whatever the
+    application passed to sign-out; the handler does not restrict it to local URLs.
   - I5 No identity is signed in unless the validator returned a non-null principal. Enforced:
     `HandleRemoteAuthenticateAsync` (ASP.NET Core); `AuthenticateCoreAsync` and `InvokeReturnPathAsync` (OWIN).
 - sinks: sign-in of the returned identity; `Response.Redirect`; the back-channel validation request.

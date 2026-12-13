@@ -2,7 +2,6 @@ using System.Net;
 using System.Security.Claims;
 using System.Security.Cryptography.X509Certificates;
 using GSS.Authentication.CAS;
-using AspNetCoreSample;
 using GSS.Authentication.CAS.AspNetCore;
 using GSS.Authentication.CAS.Proxy;
 using Microsoft.AspNetCore.Authentication.Cookies;

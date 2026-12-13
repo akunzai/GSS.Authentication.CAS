@@ -2,3 +2,14 @@
 GSS.Authentication.CAS.Owin.CasCreatingTicketContext.ProxyGrantingTicket.get -> string?
 GSS.Authentication.CAS.Owin.CasCreatingTicketContext.ProxyGrantingTicket.set -> void
 static GSS.Authentication.CAS.Owin.AuthenticationSessionStoreExtensions.GetProxyGrantingTicket(this Microsoft.Owin.Security.AuthenticationProperties! properties) -> string?
+GSS.Authentication.CAS.Owin.DistributedCacheProxyGrantingTicketStore
+GSS.Authentication.CAS.Owin.DistributedCacheProxyGrantingTicketStore.DistributedCacheProxyGrantingTicketStore(Microsoft.Extensions.Caching.Distributed.IDistributedCache! cache, Microsoft.Extensions.Options.IOptions<GSS.Authentication.CAS.Owin.DistributedCacheProxyGrantingTicketStoreOptions!>! options) -> void
+GSS.Authentication.CAS.Owin.DistributedCacheProxyGrantingTicketStore.GetAsync(string! proxyGrantingTicketIou, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
+GSS.Authentication.CAS.Owin.DistributedCacheProxyGrantingTicketStore.RemoveAsync(string! proxyGrantingTicketIou, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+GSS.Authentication.CAS.Owin.DistributedCacheProxyGrantingTicketStore.StoreAsync(string! proxyGrantingTicketIou, string! proxyGrantingTicket, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+GSS.Authentication.CAS.Owin.DistributedCacheProxyGrantingTicketStoreOptions
+GSS.Authentication.CAS.Owin.DistributedCacheProxyGrantingTicketStoreOptions.CacheEntryOptions.get -> Microsoft.Extensions.Caching.Distributed.DistributedCacheEntryOptions!
+GSS.Authentication.CAS.Owin.DistributedCacheProxyGrantingTicketStoreOptions.CacheEntryOptions.set -> void
+GSS.Authentication.CAS.Owin.DistributedCacheProxyGrantingTicketStoreOptions.CacheKeyFactory.get -> System.Func<string!, string!>!
+GSS.Authentication.CAS.Owin.DistributedCacheProxyGrantingTicketStoreOptions.CacheKeyFactory.set -> void
+GSS.Authentication.CAS.Owin.DistributedCacheProxyGrantingTicketStoreOptions.DistributedCacheProxyGrantingTicketStoreOptions() -> void

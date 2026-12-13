@@ -74,11 +74,11 @@ Rate-limit `ProxyCallbackPath`, or allow only the CAS server to reach it, at the
 
 The default store lives in one process. Behind a load balancer the callback and the validation response can
 reach different instances, and the handler then logs that it found no PGT for the PGTIOU. Share the store
-through a distributed cache instead. The ASP.NET Core sample does this when `CAS:ProxyCallbackPath` is set:
+through a distributed cache instead: both packages ship a `DistributedCacheProxyGrantingTicketStore` over
+`IDistributedCache`.
 
-- [`DistributedCacheProxyGrantingTicketStore.cs`](../samples/AspNetCoreSample/DistributedCacheProxyGrantingTicketStore.cs)
-  implements `IProxyGrantingTicketStore` over `IDistributedCache`, with a 60-second expiry.
-- [`Program.cs`](../samples/AspNetCoreSample/Program.cs) registers it and points the CAS options at it:
+On ASP.NET Core, register it and point the CAS options at it
+(the [sample](../samples/AspNetCoreSample/Program.cs) does this when `CAS:ProxyCallbackPath` is set):
 
 ```csharp
 builder.Services.AddStackExchangeRedisCache(options => options.Configuration = "...");
@@ -87,10 +87,21 @@ builder.Services.AddOptions<CasAuthenticationOptions>(CasDefaults.Authentication
     .Configure<IProxyGrantingTicketStore>((options, store) => options.ProxyGrantingTicketStore = store);
 ```
 
-`IDistributedCache` has no "add if absent", so the sample's first-write-wins check is not atomic, and it has
-no entry cap of its own: the 60-second expiry and the cache server's memory policy bound it.
-Give the cache a memory limit, or rate-limit `ProxyCallbackPath` at the proxy, if the callback is reachable from
-untrusted networks.
+On OWIN, create it from the same `IDistributedCache` the session store uses:
+
+```csharp
+options.ProxyGrantingTicketStore = new DistributedCacheProxyGrantingTicketStore(cache,
+    Options.Create(new DistributedCacheProxyGrantingTicketStoreOptions()));
+```
+
+`DistributedCacheProxyGrantingTicketStoreOptions` sets the cache key (`CAS-PGT:{pgtIou}` by default) and the
+entry options (60 seconds, absolute, by default). Keep the expiry short: it is what clears entries that nobody
+claims.
+
+`IDistributedCache` has no "add if absent", so this store's first-write-wins check is not atomic, and it has no
+entry cap of its own: the expiry and the cache server's memory policy bound it. Give the cache a memory limit,
+or rate-limit `ProxyCallbackPath` at the proxy, if the callback is reachable from untrusted networks. For
+anything else, implement `IProxyGrantingTicketStore` yourself and assign it to `ProxyGrantingTicketStore`.
 
 ## Getting a Proxy Ticket
 

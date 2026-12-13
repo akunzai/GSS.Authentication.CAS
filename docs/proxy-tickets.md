@@ -106,9 +106,14 @@ anything else, implement `IProxyGrantingTicketStore` yourself and assign it to `
 ## Getting a Proxy Ticket
 
 ```csharp
-var provider = new CasProxyTicketProvider(options);
+var provider = new CasProxyTicketProvider(options, options.Backchannel);
 var proxyTicket = await provider.GetProxyTicketAsync(proxyGrantingTicket, "https://backend.example.org/api");
 ```
+
+Passing the handler's `Backchannel` applies its timeout, its response size limit and its
+`BackchannelHttpHandler` (a custom certificate check, a proxy) to this call too. Without a client the provider
+creates one with a 60-second timeout and a 10 MB response limit, and nothing else from the handler's
+configuration.
 
 Pass the ticket to the target service as the `ticket` query parameter, exactly as CAS would.
 

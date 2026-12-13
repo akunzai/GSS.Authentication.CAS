@@ -82,8 +82,13 @@ jobs:
       - name: Check if job should run
         id: check
         shell: bash
+        # Workflow inputs reach the script as environment variables, never as text pasted into it.
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SAMPLE_TO_TEST: ${{ github.event.inputs.sample_to_test }}
+          MATRIX_NAME: ${{ matrix.name }}
         run: |
-          if [[ "${{ github.event_name }}" != "workflow_dispatch" ]] || [[ "${{ github.event.inputs.sample_to_test }}" == "All" ]] || [[ "${{ github.event.inputs.sample_to_test }}" == "${{ matrix.name }}" ]]; then
+          if [[ "$EVENT_NAME" != "workflow_dispatch" ]] || [[ "$SAMPLE_TO_TEST" == "All" ]] || [[ "$SAMPLE_TO_TEST" == "$MATRIX_NAME" ]]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"

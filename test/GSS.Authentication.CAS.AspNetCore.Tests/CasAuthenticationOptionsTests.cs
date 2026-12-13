@@ -213,6 +213,26 @@ public class CasAuthenticationOptionsTests
         Assert.Contains("Gateway", exception.Message);
     }
 
+    [Theory]
+    [InlineData("/base", UriKind.Relative)]
+    [InlineData("ftp://app.example.org/base", UriKind.Absolute)]
+    [InlineData("https://user@app.example.org/base", UriKind.Absolute)]
+    [InlineData("https://app.example.org/base?x=1", UriKind.Absolute)]
+    [InlineData("https://app.example.org/base#x", UriKind.Absolute)]
+    public void Validate_ShouldThrowArgumentException_WhenServiceUrlBaseIsNotAPlainHttpUrl(string value, UriKind kind)
+    {
+        // Arrange
+        var options = new CasAuthenticationOptions
+        {
+            CasServerUrlBase = "https://cas.example.com/cas",
+            ServiceUrlBase = new Uri(value, kind)
+        };
+
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(() => options.Validate());
+        Assert.Contains("ServiceUrlBase", exception.Message);
+    }
+
     [Fact]
     public void Validate_ShouldNotThrow_WhenCasServerUrlBaseIsValid()
     {

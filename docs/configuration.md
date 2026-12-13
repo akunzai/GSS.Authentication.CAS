@@ -72,6 +72,28 @@ options.Events.OnCreatingTicket = context =>
 `OnRemoteFailure` covers validation failures. `IPrincipal.GetPrincipalName()` reads the principal name back
 from either a CAS principal or a plain `ClaimsPrincipal`.
 
+## Service URL
+
+The handler tells CAS where to send the browser back (`service`), and repeats the same URL when it validates the
+ticket. By default it builds that URL from the current request, so its host comes from the `Host` header.
+
+Set `ServiceUrlBase` to fix it to the application's public address instead:
+
+```csharp
+options.ServiceUrlBase = new Uri("https://app.example.org/base");
+```
+
+It replaces the scheme, host and path base of every URL the handler builds: the login callback, the `service`
+sent with ticket validation, the `pgtUrl`, and the sign-out callback. On
+ASP.NET Core it must be an absolute `http` or `https` URL without user information, a query or a fragment, or
+startup fails; OWIN ignores a value that is not absolute and falls back to the request.
+
+> [!WARNING]
+> Without `ServiceUrlBase`, a request carrying an unexpected `Host` header makes the handler validate a ticket
+> against that host. Either set `ServiceUrlBase`, or make sure unknown hosts never reach the application:
+> [`AllowedHosts`](https://learn.microsoft.com/aspnet/core/security/host-filtering) on ASP.NET Core, or a
+> reverse proxy that rejects them.
+
 ## Login redirect parameters
 
 `Renew`, `Gateway` (mutually exclusive), `Method` and `Locale` map to the CAS `/login` query parameters.

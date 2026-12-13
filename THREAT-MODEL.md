@@ -233,6 +233,10 @@ Only `src/**` ships. `samples/**`, `owin/OwinSample/**`, `test/**`, `owin/*.Test
     `v*` tags only), with `id-token: write` scoped to that job. Enforced: `.github/workflows/release.yml` jobs
     `gate` and `publish`; the tag ruleset "Protect release tags" and the environment are repository settings.
   - I19 Package versions are set centrally, never in a project file. Enforced: `Directory.Packages.props`.
+  - I23 In `build-owin.yml` the job that builds and tests pull request code holds a read-only token; the job
+    that pushes the regenerated `web.config` back to the branch is the only one with `contents: write` and runs
+    no code from the pull request. `lint.yml` grants `checks: write` and nothing else that writes. Enforced: the
+    `permissions` blocks of those workflows.
 - sinks: NuGet publish; GitHub release creation; workflow steps that interpolate event data into a shell.
 
 ## Global invariants

@@ -8,7 +8,9 @@ on:
       - '.github/workflows/build-owin.yml'
       - 'Directory.*.props'
       - 'owin/**'
-      - 'src/GSS.Authentication.Owin/**'
+      - 'src/Directory.Build.props'
+      - 'src/GSS.Authentication.CAS.Core/**'
+      - 'src/GSS.Authentication.CAS.Owin/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

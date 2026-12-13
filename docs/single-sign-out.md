@@ -86,5 +86,8 @@ Resolving the addresses once at startup, as above, keeps a DNS lookup off the re
 snapshot: resolve again on a timer if the CAS server's address can change. Behind a reverse proxy, configure
 forwarded headers so `RemoteIpAddress` is the real client — or check something else entirely.
 
+The middleware looks at every form post the application receives, so it leaves alone any body larger than
+1 MB: a logout request is a few hundred bytes.
+
 A request the callback refuses is dropped without an error. The middleware logs it at debug level (verbose on
 OWIN) under its own category, so turn that up when Single Sign-Out stops working.

@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -6,6 +8,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Options;
 using Microsoft.Owin.Testing;
+using Owin;
 using NSubstitute;
 using Xunit;
 
@@ -146,6 +149,60 @@ namespace GSS.Authentication.CAS.Owin.Tests
         }
 
         [Fact]
+        public async Task WithOversizedBody_ShouldNotRemoveTicket()
+        {
+            // Arrange
+            var cache = Substitute.For<IDistributedCache>();
+            using var server = CreateServer(cache);
+            // Not FormUrlEncodedContent: on .NET Framework it cannot encode a value this long.
+            using var content = new StringContent(
+                "logoutRequest=" + Uri.EscapeDataString(@"<samlp:LogoutRequest xmlns:samlp=""urn:oasis:names:tc:SAML:2.0:protocol""><samlp:SessionIndex>ST-1</samlp:SessionIndex></samlp:LogoutRequest>") + "&padding=" + new string('x', 1024 * 1024),
+                Encoding.ASCII, "application/x-www-form-urlencoded");
+            // Reading the length makes HttpClient send it as a header.
+            Assert.True(content.Headers.ContentLength > 1024 * 1024);
+
+            // Act
+            using var response = await server.HttpClient.PostAsync("/", content, TestContext.Current.CancellationToken);
+
+            // Assert
+            await cache.DidNotReceive().RemoveAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task WithoutContentLength_ShouldRemoveTicketAndLeaveBodyForTheApplication()
+        {
+            // Arrange
+            var cache = Substitute.For<IDistributedCache>();
+            using var server = CreateEchoServer(cache);
+            var form = "logoutRequest=" + Uri.EscapeDataString(@"<samlp:LogoutRequest xmlns:samlp=""urn:oasis:names:tc:SAML:2.0:protocol""><samlp:SessionIndex>ST-1</samlp:SessionIndex></samlp:LogoutRequest>");
+            using var content = new UnknownLengthFormContent(form);
+
+            // Act
+            using var response = await server.HttpClient.PostAsync("/", content, TestContext.Current.CancellationToken);
+
+            // Assert
+            await cache.Received(1).RemoveAsync(_options.CacheKeyFactory("ST-1"), Arg.Any<CancellationToken>());
+            Assert.Equal(form.Length.ToString(), await response.Content.ReadAsStringAsync());
+        }
+
+        [Fact]
+        public async Task WithoutContentLengthAndOversizedBody_ShouldNotRemoveTicketAndLeaveBodyForTheApplication()
+        {
+            // Arrange
+            var cache = Substitute.For<IDistributedCache>();
+            using var server = CreateEchoServer(cache);
+            var form = "logoutRequest=" + Uri.EscapeDataString(@"<samlp:LogoutRequest xmlns:samlp=""urn:oasis:names:tc:SAML:2.0:protocol""><samlp:SessionIndex>ST-1</samlp:SessionIndex></samlp:LogoutRequest>") + "&padding=" + new string('x', 1024 * 1024);
+            using var content = new UnknownLengthFormContent(form);
+
+            // Act
+            using var response = await server.HttpClient.PostAsync("/", content, TestContext.Current.CancellationToken);
+
+            // Assert
+            await cache.DidNotReceive().RemoveAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+            Assert.Equal(form.Length.ToString(), await response.Content.ReadAsStringAsync());
+        }
+
+        [Fact]
         public async Task WithUntrustedRequest_ShouldNotRemoveTicket()
         {
             // Arrange
@@ -185,6 +242,43 @@ namespace GSS.Authentication.CAS.Owin.Tests
             return TestServer.Create(app =>
                 app.UseCasSingleLogout(new DistributedCacheIAuthenticationSessionStore(cache,
                     Options.Create(_options))));
+        }
+
+        // Answers with the number of body bytes the application could still read after the middleware ran.
+        private TestServer CreateEchoServer(IDistributedCache cache)
+        {
+            return TestServer.Create(app =>
+            {
+                app.UseCasSingleLogout(new DistributedCacheIAuthenticationSessionStore(cache,
+                    Options.Create(_options)));
+                app.Run(async context =>
+                {
+                    using var copy = new MemoryStream();
+                    await context.Request.Body.CopyToAsync(copy);
+                    await context.Response.WriteAsync(copy.Length.ToString());
+                });
+            });
+        }
+
+        // A form body sent without a Content-Length header, as with chunked transfer encoding.
+        private sealed class UnknownLengthFormContent : HttpContent
+        {
+            private readonly byte[] _bytes;
+
+            public UnknownLengthFormContent(string form)
+            {
+                _bytes = Encoding.ASCII.GetBytes(form);
+                Headers.ContentType = new MediaTypeHeaderValue("application/x-www-form-urlencoded");
+            }
+
+            protected override Task SerializeToStreamAsync(Stream stream, TransportContext context)
+                => stream.WriteAsync(_bytes, 0, _bytes.Length);
+
+            protected override bool TryComputeLength(out long length)
+            {
+                length = 0;
+                return false;
+            }
         }
     }
 }

@@ -166,6 +166,28 @@ public class CasSingleLogoutMiddlewareTests
     }
 
     [Fact]
+    public async Task WithOversizedBody_ShouldNotRemoveTicket()
+    {
+        // Arrange
+        var cache = Substitute.For<IDistributedCache>();
+        using var host = CreateHost(cache);
+        var server = host.GetTestServer();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        using var client = server.CreateClient();
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["logoutRequest"] = @"<samlp:LogoutRequest xmlns:samlp=""urn:oasis:names:tc:SAML:2.0:protocol""><samlp:SessionIndex>ST-1</samlp:SessionIndex></samlp:LogoutRequest>",
+            ["padding"] = new string('x', 1024 * 1024)
+        });
+
+        // Act
+        using var response = await client.PostAsync("/", content, TestContext.Current.CancellationToken);
+
+        // Assert
+        await cache.DidNotReceive().RemoveAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task WithUntrustedRequest_ShouldNotRemoveTicket()
     {
         // Arrange

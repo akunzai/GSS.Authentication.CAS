@@ -172,6 +172,9 @@ Only `src/**` ships. `samples/**`, `owin/OwinSample/**`, `test/**`, `owin/*.Test
     logout notification addresses exactly that entry. Enforced:
     `src/GSS.Authentication.CAS.AspNetCore/DistributedCacheTicketStoreOptions.cs` `TicketIdFactory`;
     `src/GSS.Authentication.CAS.Owin/DistributedCacheIAuthenticationSessionStoreOptions.cs` `TicketIdFactory`.
+    On ASP.NET Core a later sign-in on the same session keeps the first key, so `RenewAsync` adds an alias entry
+    from the new service ticket to that key and `RemoveAsync` follows it. Enforced:
+    `src/GSS.Authentication.CAS.AspNetCore/DistributedCacheTicketStore.cs`.
   - I14 A cache entry never outlives the ticket's `ExpiresUtc` when one is set. Enforced: `CloneCacheOptions` in
     both stores.
 - sinks: `IDistributedCache` set, get and remove; JSON deserialization into an `AuthenticationTicket`.

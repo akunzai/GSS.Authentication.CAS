@@ -23,6 +23,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           LATEST_VERSION=$(gh api repos/jacekkow/keycloak-protocol-cas/releases/latest --jq '.tag_name')
+          # The tag comes from another repository and is later written to the step output, a sed
+          # expression, a branch name and the pull request text, so accept a plain version only.
+          if ! [[ "$LATEST_VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "::error::The latest keycloak-protocol-cas release tag is not a plain version number"
+            exit 1
+          fi
           echo "latest_version=${LATEST_VERSION}" >> "$GITHUB_OUTPUT"
 
           # Get current version from Dockerfile

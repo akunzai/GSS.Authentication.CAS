@@ -26,10 +26,14 @@ namespace GSS.Authentication.CAS.Owin
         /// var trustedAddresses = await Dns.GetHostAddressesAsync(new Uri(casServerUrlBase).Host);
         /// options.IsTrustedRequest = context =&gt;
         /// {
-        ///     var remoteIp = context.Request.RemoteIpAddress;
-        ///     return remoteIp != null &amp;&amp; trustedAddresses.Contains(IPAddress.Parse(remoteIp));
+        ///     if (!IPAddress.TryParse(context.Request.RemoteIpAddress, out var remote))
+        ///         return false;
+        ///     // On a dual-stack socket an IPv4 caller shows up as ::ffff:a.b.c.d
+        ///     return trustedAddresses.Contains(remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote);
         /// };
         /// </code>
+        /// The addresses are a snapshot: resolve them again when the CAS server's address can change. A refused
+        /// request is logged at verbose level by <see cref="CasSingleLogoutMiddleware"/>.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>

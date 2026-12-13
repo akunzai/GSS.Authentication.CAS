@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -36,6 +37,11 @@ public class CasSingleLogoutMiddleware
     private const string RequestContentType = "application/x-www-form-urlencoded";
     private const string LogoutRequest = "logoutRequest";
     private static readonly XmlNamespaceManager _xmlNamespaceManager = InitializeXmlNamespaceManager();
+    private static readonly XmlReaderSettings XmlReaderSettings = new()
+    {
+        DtdProcessing = DtdProcessing.Prohibit,
+        XmlResolver = null
+    };
     private readonly ITicketStore _store;
     private readonly RequestDelegate _next;
     private readonly ILogger<CasSingleLogoutMiddleware> _logger;
@@ -54,7 +60,7 @@ public class CasSingleLogoutMiddleware
     {
         if (context.Request.Method.Equals(HttpMethod.Post.Method, StringComparison.OrdinalIgnoreCase)
             && IsFormUrlEncoded(context.Request.ContentType)
-            && _options.IsTrustedRequest(context))
+            && IsTrusted(context))
         {
             var formData = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
             if (formData.ContainsKey(LogoutRequest))
@@ -74,6 +80,20 @@ public class CasSingleLogoutMiddleware
         await _next.Invoke(context).ConfigureAwait(false);
     }
 
+    private bool IsTrusted(HttpContext context)
+    {
+        if (_options.IsTrustedRequest(context))
+        {
+            return true;
+        }
+
+        // Debug, not warning: with a source filter every ordinary form post of the application ends up here.
+        // Turn this category up when Single Sign-Out stops working, to see whether notifications are refused.
+        _logger.LogDebug("Ignored a form POST from {RemoteIpAddress}: IsTrustedRequest returned false.",
+            context.Connection.RemoteIpAddress);
+        return false;
+    }
+
     /// <summary>
     /// Compares the media type only, so a header carrying parameters (<c>; charset=UTF-8</c>) still matches.
     /// </summary>
@@ -87,7 +107,11 @@ public class CasSingleLogoutMiddleware
     {
         try
         {
-            var doc = XDocument.Parse(text);
+            // A logout request never carries a DTD. Refusing one keeps entity expansion and external
+            // references away from input that anyone can send.
+            // https://learn.microsoft.com/dotnet/api/system.xml.xmlreadersettings.dtdprocessing
+            using var reader = XmlReader.Create(new StringReader(text), XmlReaderSettings);
+            var doc = XDocument.Load(reader);
             var nav = doc.CreateNavigator();
             /*
             <samlp:LogoutRequest

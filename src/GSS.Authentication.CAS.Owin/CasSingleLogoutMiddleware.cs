@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -37,6 +38,11 @@ namespace GSS.Authentication.CAS.Owin
         private const string RequestContentType = "application/x-www-form-urlencoded";
         private const string LogoutRequest = "logoutRequest";
         private static readonly XmlNamespaceManager _xmlNamespaceManager = InitializeXmlNamespaceManager();
+        private static readonly XmlReaderSettings XmlReaderSettings = new()
+        {
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null
+        };
         private readonly IAuthenticationSessionStore _store;
         private readonly ILogger _logger;
         private readonly CasSingleLogoutOptions _options;
@@ -57,7 +63,7 @@ namespace GSS.Authentication.CAS.Owin
         {
             if (context.Request.Method.Equals(HttpMethod.Post.Method, StringComparison.OrdinalIgnoreCase)
                 && IsFormUrlEncoded(context.Request.ContentType)
-                && _options.IsTrustedRequest(context))
+                && IsTrusted(context))
             {
                 var formData = await context.Request.ReadFormAsync().ConfigureAwait(false);
                 var logoutRequest = formData.FirstOrDefault(x => x.Key == LogoutRequest).Value?[0] ?? string.Empty;
@@ -74,6 +80,19 @@ namespace GSS.Authentication.CAS.Owin
             await Next.Invoke(context).ConfigureAwait(false);
         }
 
+        private bool IsTrusted(IOwinContext context)
+        {
+            if (_options.IsTrustedRequest(context))
+            {
+                return true;
+            }
+
+            // Verbose, not warning: with a source filter every ordinary form post of the application ends up
+            // here. Turn this source up when Single Sign-Out stops working, to see whether notifications are refused.
+            _logger.WriteVerbose($"Ignored a form POST from {context.Request.RemoteIpAddress}: IsTrustedRequest returned false.");
+            return false;
+        }
+
         /// <summary>
         /// Compares the media type only, so a header carrying parameters (<c>; charset=UTF-8</c>) still matches.
         /// </summary>
@@ -87,7 +106,11 @@ namespace GSS.Authentication.CAS.Owin
         {
             try
             {
-                var doc = XDocument.Parse(text);
+                // A logout request never carries a DTD. Refusing one keeps entity expansion and external
+                // references away from input that anyone can send.
+                // https://learn.microsoft.com/dotnet/api/system.xml.xmlreadersettings.dtdprocessing
+                using var reader = XmlReader.Create(new StringReader(text), XmlReaderSettings);
+                var doc = XDocument.Load(reader);
                 var nav = doc.CreateNavigator();
                 /*
                 <samlp:LogoutRequest 

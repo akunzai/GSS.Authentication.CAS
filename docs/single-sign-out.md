@@ -71,10 +71,20 @@ trusting every request.
 var trustedAddresses = await Dns.GetHostAddressesAsync(new Uri(casServerUrlBase).Host);
 app.UseCasSingleLogout(options: new CasSingleLogoutOptions
 {
-    IsTrustedRequest = context => context.Connection.RemoteIpAddress != null
-        && trustedAddresses.Contains(context.Connection.RemoteIpAddress)
+    IsTrustedRequest = context =>
+    {
+        var remote = context.Connection.RemoteIpAddress;
+        if (remote == null)
+            return false;
+        // On a dual-stack socket an IPv4 caller shows up as ::ffff:a.b.c.d
+        return trustedAddresses.Contains(remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote);
+    }
 });
 ```
 
-Resolving the addresses once at startup, as above, keeps a DNS lookup off the request path. Behind a reverse
-proxy, configure forwarded headers so `RemoteIpAddress` is the real client — or check something else entirely.
+Resolving the addresses once at startup, as above, keeps a DNS lookup off the request path, but it is a
+snapshot: resolve again on a timer if the CAS server's address can change. Behind a reverse proxy, configure
+forwarded headers so `RemoteIpAddress` is the real client — or check something else entirely.
+
+A request the callback refuses is dropped without an error. The middleware logs it at debug level (verbose on
+OWIN) under its own category, so turn that up when Single Sign-Out stops working.

@@ -23,6 +23,7 @@ Pinned in `mise.toml`:
   - `test/GSS.Authentication.CAS.AspNetCore.Tests/CasAuthenticationMiddlewareTests.cs`
 - Conventions: Central Package Management (CPM) in `Directory.Packages.props` (never `Version=` in `.csproj`).
 - User docs: `docs/configuration.md`, `docs/single-sign-out.md`, `docs/proxy-tickets.md`
+- Threat model (principals, wanted and not-wanted findings, per-surface invariants): `THREAT-MODEL.md` — read before a security review; update it in the same PR when a change adds or alters a surface or invariant.
 - E2E tests (Playwright Test, Bun): `e2e/playwright.config.ts` (one project per sample app), `e2e/support/`
 - Before running or reporting verification, read `docs/agents/verification.md` — the gate command, what proves it ran, and what cannot be verified locally.
 - When opening a pull request, read `docs/agents/pull-request.md` — adds to `.github/PULL_REQUEST_TEMPLATE.md`, which stays authoritative on structure.

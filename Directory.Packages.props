@@ -9,7 +9,7 @@
     <SystemPackagesVersion>10.0.16</SystemPackagesVersion>
     <MicrosoftOwinVersion>4.2.3</MicrosoftOwinVersion>
     <SustainsysSaml2Version>2.11.3</SustainsysSaml2Version>
-    <MicrosoftTestSdkVersion>18.12.0</MicrosoftTestSdkVersion>
+    <MicrosoftTestSdkVersion>18.13.0</MicrosoftTestSdkVersion>
   </PropertyGroup>
   <ItemGroup Condition=" '$(TargetFramework)' == 'netstandard2.0' or $(TargetFramework.StartsWith('net4')) ">
     <PackageVersion Include="Microsoft.AspNetCore.WebUtilities" Version="2.3.14" />

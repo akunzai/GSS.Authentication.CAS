@@ -3,10 +3,10 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <!-- Package Version Variables -->
-    <MicrosoftAspNetCoreVersion>10.0.15</MicrosoftAspNetCoreVersion>
+    <MicrosoftAspNetCoreVersion>10.0.16</MicrosoftAspNetCoreVersion>
     <MicrosoftExtensionsVersion>11.0.0</MicrosoftExtensionsVersion>
     <EntityFrameworkCoreVersion>10.0.15</EntityFrameworkCoreVersion>
-    <SystemPackagesVersion>10.0.13</SystemPackagesVersion>
+    <SystemPackagesVersion>10.0.16</SystemPackagesVersion>
     <MicrosoftOwinVersion>4.2.3</MicrosoftOwinVersion>
     <SustainsysSaml2Version>2.11.3</SustainsysSaml2Version>
     <MicrosoftTestSdkVersion>18.12.0</MicrosoftTestSdkVersion>
@@ -28,6 +28,10 @@
     <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="$(MicrosoftExtensionsVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="$(MicrosoftExtensionsVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Primitives" Version="$(MicrosoftExtensionsVersion)" />
+    <!-- Transitive pin: Microsoft.IdentityModel.Tokens 8.19.2 depends on Microsoft.Bcl.Cryptography 10.0.2,
+         which is affected by CVE-2026-128145 (fixed in 10.0.16).
+         https://github.com/advisories/GHSA-jhxf-6qff-p2jg -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="$(SystemPackagesVersion)" />
     <PackageVersion Include="System.Security.Cryptography.Xml" Version="$(SystemPackagesVersion)" />
     <PackageVersion Include="System.Text.Encodings.Web" Version="$(SystemPackagesVersion)" />
     <PackageVersion Include="System.Text.Json" Version="$(SystemPackagesVersion)" />

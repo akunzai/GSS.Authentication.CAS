@@ -21,10 +21,16 @@ namespace GSS.Authentication.CAS.Proxy
         private readonly ICasOptions _options;
         private readonly HttpClient _httpClient;
 
+        /// <param name="options">The CAS options.</param>
+        /// <param name="httpClient">
+        /// The client used to reach the CAS server. Pass the handler's <c>Backchannel</c> so its timeout, response
+        /// size limit and <c>BackchannelHttpHandler</c> (for example a custom certificate check) apply here too.
+        /// When omitted, a client with a 60-second timeout and a 10 MB response limit is created.
+        /// </param>
         public CasProxyTicketProvider(ICasOptions options, HttpClient? httpClient = null)
         {
             _options = options ?? throw new ArgumentNullException(nameof(options));
-            _httpClient = httpClient ?? new HttpClient();
+            _httpClient = httpClient ?? BackchannelDefaults.CreateHttpClient();
         }
 
         /// <inheritdoc />
@@ -52,7 +58,7 @@ namespace GSS.Authentication.CAS.Proxy
             var failureElement = doc.Element(_proxyFailure);
             if (failureElement != null)
             {
-                throw new AuthenticationException(failureElement.Value);
+                throw new AuthenticationException(BackchannelDefaults.Describe(failureElement.Value));
             }
 
             var successElement = doc.Element(_proxySuccess);
@@ -60,7 +66,7 @@ namespace GSS.Authentication.CAS.Proxy
             if (string.IsNullOrWhiteSpace(proxyTicket))
             {
                 throw new AuthenticationException(
-                    $"CAS server returned an unrecognized response for the proxy request: {responseBody}");
+                    $"CAS server returned an unrecognized response for the proxy request: {BackchannelDefaults.Describe(responseBody)}");
             }
 
             return proxyTicket!;

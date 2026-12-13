@@ -81,4 +81,24 @@ public class CasProxyTicketProviderTests
         mockHttp.VerifyNoOutstandingRequest();
         mockHttp.VerifyNoOutstandingExpectation();
     }
+
+    [Fact]
+    public async Task GetProxyTicketAsync_WithUnrecognizedResponse_ShouldThrowWithBoundedMessage()
+    {
+        // Arrange
+        var mockHttp = new MockHttpMessageHandler();
+        mockHttp.When(HttpMethod.Get, $"{_options.CasServerUrlBase}/proxy")
+            .Respond(new StringContent(
+                $@"<cas:serviceResponse xmlns:cas=""http://www.yale.edu/tp/cas""><cas:other>{new string('x', 5000)}</cas:other></cas:serviceResponse>",
+                Encoding.UTF8, "application/xml"));
+        var provider = new CasProxyTicketProvider(_options, new HttpClient(mockHttp));
+
+        // Act
+        var exception = await Assert.ThrowsAsync<AuthenticationException>(() =>
+            provider.GetProxyTicketAsync(ProxyGrantingTicket, TargetService,
+                TestContext.Current.CancellationToken));
+
+        // Assert
+        Assert.True(exception.Message.Length <= 400, $"length was {exception.Message.Length}");
+    }
 }

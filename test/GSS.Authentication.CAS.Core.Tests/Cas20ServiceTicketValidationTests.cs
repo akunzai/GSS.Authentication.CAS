@@ -327,4 +327,46 @@ public class Cas20ServiceTicketValidationTests
         mockHttp.VerifyNoOutstandingRequest();
         mockHttp.VerifyNoOutstandingExpectation();
     }
+
+    [Fact]
+    public async Task ValidateServiceTicketWithBadResponse_ShouldNotPutTicketOrServiceInMessage()
+    {
+        // Arrange
+        const string ticket = "ST-1-from-the-request";
+        var mockHttp = new MockHttpMessageHandler();
+        mockHttp.When(HttpMethod.Get, $"{_options.CasServerUrlBase}/serviceValidate")
+            .Respond(HttpStatusCode.BadGateway);
+        var validator = new Cas20ServiceTicketValidator(_options, new HttpClient(mockHttp));
+
+        // Act
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(
+            () => validator.ValidateAsync(ticket, ServiceUrl, TestContext.Current.CancellationToken));
+
+        // Assert
+        Assert.DoesNotContain(ticket, exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(ServiceUrl, exception.Message, StringComparison.Ordinal);
+        Assert.Contains("502", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ValidateServiceTicketWithLongMultilineFailure_ShouldThrowWithSingleLineBoundedMessage()
+    {
+        // Arrange
+        var failure = "Ticket not recognized\r\n2026-01-01 forged log line " + new string('x', 2000);
+        var mockHttp = new MockHttpMessageHandler();
+        mockHttp.When(HttpMethod.Get, $"{_options.CasServerUrlBase}/serviceValidate")
+            .Respond(new StringContent(
+                $@"<cas:serviceResponse xmlns:cas=""http://www.yale.edu/tp/cas""><cas:authenticationFailure code=""INVALID_TICKET"">{failure}</cas:authenticationFailure></cas:serviceResponse>",
+                Encoding.UTF8, "application/xml"));
+        var validator = new Cas20ServiceTicketValidator(_options, new HttpClient(mockHttp));
+
+        // Act
+        var exception = await Assert.ThrowsAsync<AuthenticationException>(
+            () => validator.ValidateAsync("ST-1", ServiceUrl, TestContext.Current.CancellationToken));
+
+        // Assert
+        Assert.StartsWith("Ticket not recognized", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(exception.Message, c => char.IsControl(c));
+        Assert.True(exception.Message.Length <= 300, $"length was {exception.Message.Length}");
+    }
 }

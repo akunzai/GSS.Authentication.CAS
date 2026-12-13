@@ -16,7 +16,7 @@ namespace GSS.Authentication.CAS.Validation
         {
             _suffix = suffix;
             Options = options ?? throw new ArgumentNullException(nameof(options));
-            _httpClient = httpClient ?? new HttpClient();
+            _httpClient = httpClient ?? BackchannelDefaults.CreateHttpClient();
         }
 
         protected ICasOptions Options { get; }
@@ -48,8 +48,10 @@ namespace GSS.Authentication.CAS.Validation
             var response = await _httpClient.GetAsync(requestUri, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
+                // Neither the ticket nor the service belongs in this message: the ticket comes straight from the
+                // request, and the service carries the protected state. Applications log remote failures.
                 throw new HttpRequestException(
-                    $"Failed to validate ticket [{ticket}] for service [{service}] with error status [{(int)response.StatusCode}], please make sure your CAS server supports the validation URI [{validateUri}]");
+                    $"Failed to validate the ticket with error status [{(int)response.StatusCode}], please make sure your CAS server supports the validation URI [{validateUri}]");
             }
 
             var responseBody = await response.Content.ReadAsStringAsync().ConfigureAwait(false);

@@ -137,6 +137,9 @@ Only `src/**` ships. `samples/**`, `owin/OwinSample/**`, `test/**`, `owin/*.Test
   - I9 A non-success HTTP status from the CAS server never yields a principal. Enforced:
     `CasServiceTicketValidator.cs` `ValidateAsync`.
   - I10 On ASP.NET Core the default back-channel client buffers at most 10 MB and applies `BackchannelTimeout`.
+    A validator or `CasProxyTicketProvider` built without a client gets one with the same 10 MB limit and a
+    60-second timeout. Text from a CAS response is cut to one bounded line before it goes into an exception
+    message, and the message for a non-2xx validation answer names neither the ticket nor the service.
     Enforced: `src/GSS.Authentication.CAS.AspNetCore/CasPostConfigureOptions.cs` `PostConfigure`.
 - sinks: construction of `Assertion` / `CasPrincipal`; XML and JSON parsing; exception messages that reach logs.
 

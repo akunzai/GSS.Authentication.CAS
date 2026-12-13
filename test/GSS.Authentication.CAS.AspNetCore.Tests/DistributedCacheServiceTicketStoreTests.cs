@@ -370,6 +370,45 @@ public class DistributedCacheServiceTicketStoreTests
         Assert.Null(await _ticketStore.RetrieveAsync(key));
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("null")]
+    [InlineData("not json")]
+    public async Task RemoveEntryThatIsNotATicket_ShouldRemoveItWithoutThrowing(string stored)
+    {
+        // Arrange
+        var key = Guid.NewGuid().ToString();
+        await _cache.SetAsync(_options.CacheKeyFactory(key), System.Text.Encoding.UTF8.GetBytes(stored),
+            new DistributedCacheEntryOptions(), TestContext.Current.CancellationToken);
+
+        // Act
+        await _ticketStore.RemoveAsync(key);
+
+        // Assert
+        Assert.Null(await _cache.GetAsync(_options.CacheKeyFactory(key), TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task RenewAfterRemove_WithEarlierServiceTicketOfTheSameSession_ShouldNotRestoreIt(int earlier)
+    {
+        // Arrange: three sign-ins on one session, a logout for the last, then a late request from an earlier one
+        var tickets = Enumerable.Range(0, 3)
+            .Select(_ => GenerateNewTicket(t => t.Properties.SetServiceTicket(Guid.NewGuid().ToString())))
+            .ToArray();
+        var key = await _ticketStore.StoreAsync(tickets[0]);
+        await _ticketStore.RenewAsync(key, tickets[1]);
+        await _ticketStore.RenewAsync(key, tickets[2]);
+        await _ticketStore.RemoveAsync(tickets[2].Properties.GetServiceTicket()!);
+
+        // Act
+        await _ticketStore.RenewAsync(key, tickets[earlier]);
+
+        // Assert
+        Assert.Null(await _ticketStore.RetrieveAsync(key));
+    }
+
     private static AuthenticationTicket GenerateNewTicket(Action<AuthenticationTicket>? setupAction = null)
     {
         var ticket = new AuthenticationTicket(

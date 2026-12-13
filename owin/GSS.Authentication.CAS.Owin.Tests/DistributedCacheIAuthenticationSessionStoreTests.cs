@@ -207,6 +207,24 @@ namespace GSS.Authentication.CAS.Owin.Tests
             Assert.NotNull(await _sessionStore.RetrieveAsync(key));
         }
 
+        [Theory]
+        [InlineData("{}")]
+        [InlineData("null")]
+        [InlineData("not json")]
+        public async Task RemoveEntryThatIsNotATicket_ShouldRemoveItWithoutThrowing(string stored)
+        {
+            // Arrange
+            var key = Guid.NewGuid().ToString();
+            await _cache.SetAsync(_options.CacheKeyFactory(key), System.Text.Encoding.UTF8.GetBytes(stored),
+                new DistributedCacheEntryOptions(), TestContext.Current.CancellationToken);
+
+            // Act
+            await _sessionStore.RemoveAsync(key);
+
+            // Assert
+            Assert.Null(await _cache.GetAsync(_options.CacheKeyFactory(key), TestContext.Current.CancellationToken));
+        }
+
         private static AuthenticationTicket GenerateNewTicket(Action<AuthenticationTicket>? setupAction = null)
         {
             var ticket = new AuthenticationTicket(

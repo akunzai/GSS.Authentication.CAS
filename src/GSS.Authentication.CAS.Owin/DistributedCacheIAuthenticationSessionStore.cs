@@ -112,9 +112,11 @@ namespace GSS.Authentication.CAS.Owin
                     _options.SerializerOptions);
                 return ((AuthenticationTicket)holder).Properties.GetServiceTicket();
             }
-            catch (JsonException)
+            catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException
+                                          or NotSupportedException)
             {
-                // Not a ticket this store can read: remove it without a marker.
+                // Not a ticket this store can read (incomplete, or written by something else): remove it without a
+                // marker. Removing an entry must not fail because of what the entry holds.
                 return null;
             }
         }

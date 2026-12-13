@@ -46,12 +46,14 @@ public class DistributedCacheTicketStore : ITicketStore
         var cacheKey = _options.CacheKeyFactory(key);
         // A logout notification can end the session while a request that already read it is still running. When
         // that request then renews the session (sliding expiration), writing the entry back would undo the logout.
-        // The marker left by RemoveAsync names the service ticket of the ended session: the same ticket is that late
-        // request, a different one is a new sign-in on the same cookie and goes ahead.
+        // RemoveAsync leaves a marker for that. A renewal that meets it is dropped when its service ticket is one
+        // the ended session already had; a new sign-in on the same cookie brings a new one and goes ahead.
         // The check and the write are two cache calls, so a notification that lands between them is still lost.
         var current = await _cache.GetAsync(cacheKey).ConfigureAwait(false);
         var revoked = GetRevokedServiceTicket(current);
-        if (revoked != null && string.Equals(revoked, ticket.Properties.GetServiceTicket(), StringComparison.Ordinal))
+        if (revoked != null
+            && await BelongsToEndedSessionAsync(key, revoked, ticket.Properties.GetServiceTicket())
+                .ConfigureAwait(false))
             return;
         var holder = new AuthenticationTicketHolder(ticket);
         var value = JsonSerializer.SerializeToUtf8Bytes(holder, _options.SerializerOptions);
@@ -121,6 +123,22 @@ public class DistributedCacheTicketStore : ITicketStore
     }
 
     /// <summary>
+    /// Whether a service ticket was already used by the session that ended under <paramref name="key"/>: the one
+    /// the marker names, the session key itself (the first sign-in), or one from a later sign-in on the same
+    /// session, which still has an alias pointing at the key.
+    /// </summary>
+    private async Task<bool> BelongsToEndedSessionAsync(string key, string revoked, string? serviceTicket)
+    {
+        if (string.IsNullOrEmpty(serviceTicket))
+            return false;
+        if (string.Equals(serviceTicket, revoked, StringComparison.Ordinal)
+            || string.Equals(serviceTicket, key, StringComparison.Ordinal))
+            return true;
+        var alias = await _cache.GetAsync(_options.CacheKeyFactory(serviceTicket!)).ConfigureAwait(false);
+        return alias != null && string.Equals(GetAliasTarget(alias), key, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Ends the session stored under <paramref name="cacheKey"/>. A session that carries a CAS service ticket
     /// leaves a short-lived marker naming it, so that a request which read the session before it ended cannot
     /// write it back through <see cref="RenewAsync"/>.
@@ -151,9 +169,11 @@ public class DistributedCacheTicketStore : ITicketStore
                 _options.SerializerOptions);
             return ((AuthenticationTicket)holder).Properties.GetServiceTicket();
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException
+                                      or NotSupportedException)
         {
-            // Not a ticket this store can read: remove it without a marker.
+            // Not a ticket this store can read (incomplete, or written by something else): remove it without a
+            // marker. Removing an entry must not fail because of what the entry holds.
             return null;
         }
     }

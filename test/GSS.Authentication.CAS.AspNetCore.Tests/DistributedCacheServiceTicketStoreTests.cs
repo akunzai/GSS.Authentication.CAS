@@ -88,6 +88,152 @@ public class DistributedCacheServiceTicketStoreTests
     }
 
     [Fact]
+    public async Task RenewWithNewServiceTicket_RemoveByNewServiceTicket_ShouldRemoveSession()
+    {
+        // Arrange
+        var firstServiceTicket = Guid.NewGuid().ToString();
+        var key = await _ticketStore.StoreAsync(
+            GenerateNewTicket(ticket => ticket.Properties.SetServiceTicket(firstServiceTicket)));
+        var secondServiceTicket = Guid.NewGuid().ToString();
+        await _ticketStore.RenewAsync(key,
+            GenerateNewTicket(ticket => ticket.Properties.SetServiceTicket(secondServiceTicket)));
+
+        // Act
+        await _ticketStore.RemoveAsync(secondServiceTicket);
+
+        // Assert
+        Assert.Null(await _ticketStore.RetrieveAsync(key));
+        Assert.Null(await _cache.GetAsync(_options.CacheKeyFactory(secondServiceTicket),
+            TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task RenewWithNewServiceTicket_RemoveByOriginalKey_ShouldRemoveSession()
+    {
+        // Arrange
+        var key = await _ticketStore.StoreAsync(
+            GenerateNewTicket(ticket => ticket.Properties.SetServiceTicket(Guid.NewGuid().ToString())));
+        await _ticketStore.RenewAsync(key,
+            GenerateNewTicket(ticket => ticket.Properties.SetServiceTicket(Guid.NewGuid().ToString())));
+
+        // Act
+        await _ticketStore.RemoveAsync(key);
+
+        // Assert
+        Assert.Null(await _ticketStore.RetrieveAsync(key));
+    }
+
+    [Fact]
+    public async Task RenewWithNewServiceTicket_RetrieveByNewServiceTicket_ShouldReturnNull()
+    {
+        // Arrange
+        var key = await _ticketStore.StoreAsync(
+            GenerateNewTicket(ticket => ticket.Properties.SetServiceTicket(Guid.NewGuid().ToString())));
+        var secondServiceTicket = Guid.NewGuid().ToString();
+        await _ticketStore.RenewAsync(key,
+            GenerateNewTicket(ticket => ticket.Properties.SetServiceTicket(secondServiceTicket)));
+
+        // Act
+        var actual = await _ticketStore.RetrieveAsync(secondServiceTicket);
+
+        // Assert
+        Assert.Null(actual);
+        Assert.NotNull(await _ticketStore.RetrieveAsync(key));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task RenewTwiceWithNewServiceTickets_RemoveByEither_ShouldRemoveSession(int index)
+    {
+        // Arrange
+        var later = new[] { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
+        var key = await _ticketStore.StoreAsync(
+            GenerateNewTicket(ticket => ticket.Properties.SetServiceTicket(Guid.NewGuid().ToString())));
+        await _ticketStore.RenewAsync(key, GenerateNewTicket(t => t.Properties.SetServiceTicket(later[0])));
+        await _ticketStore.RenewAsync(key, GenerateNewTicket(t => t.Properties.SetServiceTicket(later[1])));
+
+        // Act
+        await _ticketStore.RemoveAsync(later[index]);
+
+        // Assert
+        Assert.Null(await _ticketStore.RetrieveAsync(key));
+    }
+
+    [Fact]
+    public async Task RenewAgainWithSameNewServiceTicket_ShouldKeepAlias()
+    {
+        // Arrange
+        var key = await _ticketStore.StoreAsync(
+            GenerateNewTicket(ticket => ticket.Properties.SetServiceTicket(Guid.NewGuid().ToString())));
+        var secondServiceTicket = Guid.NewGuid().ToString();
+        var renewed = GenerateNewTicket(ticket => ticket.Properties.SetServiceTicket(secondServiceTicket));
+        await _ticketStore.RenewAsync(key, renewed);
+        await _ticketStore.RenewAsync(key, renewed);
+
+        // Act
+        await _ticketStore.RemoveAsync(secondServiceTicket);
+
+        // Assert
+        Assert.Null(await _ticketStore.RetrieveAsync(key));
+    }
+
+    [Fact]
+    public async Task RenewWithServiceTicketOfAnotherSession_ShouldNotReplaceThatSession()
+    {
+        // Arrange
+        var otherServiceTicket = Guid.NewGuid().ToString();
+        var otherKey = await _ticketStore.StoreAsync(
+            GenerateNewTicket(ticket => ticket.Properties.SetServiceTicket(otherServiceTicket)));
+        var key = await _ticketStore.StoreAsync(
+            GenerateNewTicket(ticket => ticket.Properties.SetServiceTicket(Guid.NewGuid().ToString())));
+
+        // Act
+        await _ticketStore.RenewAsync(key,
+            GenerateNewTicket(ticket => ticket.Properties.SetServiceTicket(otherServiceTicket)));
+
+        // Assert
+        Assert.NotNull(await _ticketStore.RetrieveAsync(otherKey));
+    }
+
+    [Fact]
+    public async Task RenewWithSameServiceTicket_ShouldNotAddAnotherEntry()
+    {
+        // Arrange
+        var cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        var counting = new CountingCache(cache);
+        var store = new DistributedCacheTicketStore(counting, Options.Create(_options));
+        var ticket = GenerateNewTicket(t => t.Properties.SetServiceTicket(Guid.NewGuid().ToString()));
+        var key = await store.StoreAsync(ticket);
+        counting.Sets = 0;
+
+        // Act
+        await store.RenewAsync(key, ticket);
+
+        // Assert
+        Assert.Equal(1, counting.Sets);
+    }
+
+    private sealed class CountingCache(IDistributedCache inner) : IDistributedCache
+    {
+        public int Sets { get; set; }
+        public byte[]? Get(string key) => inner.Get(key);
+        public Task<byte[]?> GetAsync(string key, CancellationToken token = default) => inner.GetAsync(key, token);
+        public void Refresh(string key) => inner.Refresh(key);
+        public Task RefreshAsync(string key, CancellationToken token = default) => inner.RefreshAsync(key, token);
+        public void Remove(string key) => inner.Remove(key);
+        public Task RemoveAsync(string key, CancellationToken token = default) => inner.RemoveAsync(key, token);
+        public void Set(string key, byte[] value, DistributedCacheEntryOptions options) => inner.Set(key, value, options);
+
+        public Task SetAsync(string key, byte[] value, DistributedCacheEntryOptions options,
+            CancellationToken token = default)
+        {
+            Sets++;
+            return inner.SetAsync(key, value, options, token);
+        }
+    }
+
+    [Fact]
     public async Task RetrieveWithExistKey_ShouldReturnEntry()
     {
         // Arrange

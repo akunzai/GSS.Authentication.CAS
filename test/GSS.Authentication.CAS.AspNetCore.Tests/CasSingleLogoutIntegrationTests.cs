@@ -106,6 +106,99 @@ public class CasSingleLogoutIntegrationTests
     }
 
     [Fact]
+    public async Task SignedInTwiceOnSameSession_AfterBackChannelLogoutForSecondTicket_ShouldBeUnauthenticated()
+    {
+        // Arrange
+        var ticketValidator = Substitute.For<IServiceTicketValidator>();
+        var ticket = Guid.NewGuid().ToString();
+        var secondTicket = Guid.NewGuid().ToString();
+        var principal = new CasPrincipal(new Assertion(Guid.NewGuid().ToString()), CasDefaults.AuthenticationType);
+        ticketValidator
+            .ValidateAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<ICasPrincipal?>(principal));
+        var store = new DistributedCacheTicketStore(
+            new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions())),
+            Options.Create(new DistributedCacheTicketStoreOptions()));
+
+        using var host = new HostBuilder()
+            .ConfigureServices(services =>
+            {
+                services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+                    .AddCAS(options =>
+                    {
+                        options.ServiceTicketValidator = ticketValidator;
+                        options.CasServerUrlBase = CasServerUrlBase;
+                        options.SaveTokens = true;
+                    })
+                    .AddCookie(options => options.SessionStore = store);
+            })
+            .ConfigureWebHost(webHostBuilder => webHostBuilder
+                .UseTestServer()
+                .Configure(app =>
+                {
+                    app.UseAuthentication();
+                    app.Map("/login", loginApp => loginApp.Run(context =>
+                        context.ChallengeAsync(CasDefaults.AuthenticationType,
+                            new AuthenticationProperties { RedirectUri = "/" })));
+                    app.Map("/cas-logout", logoutApp => logoutApp.UseCasSingleLogout(store));
+                    app.Run(context =>
+                    {
+                        context.Response.StatusCode =
+                            context.User.Identity?.IsAuthenticated == true
+                                ? (int)HttpStatusCode.OK
+                                : (int)HttpStatusCode.Unauthorized;
+                        return Task.CompletedTask;
+                    });
+                }))
+            .Build();
+        var server = host.GetTestServer();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        using var client = server.CreateClient();
+
+        using var challengeResponse = await client.GetAsync("/login", TestContext.Current.CancellationToken);
+        var query = QueryHelpers.ParseQuery(challengeResponse.Headers.Location?.Query);
+        var validateUrl =
+            QueryHelpers.AddQueryString(query[Constants.Parameters.Service]!, Constants.Parameters.Ticket, ticket);
+        using var signInRequest = challengeResponse.GetRequestWithCookies(validateUrl);
+        using var signInResponse = await client.SendAsync(signInRequest, TestContext.Current.CancellationToken);
+
+        using var authorizedRequest = signInResponse.GetRequestWithCookies("/");
+        using var authorizedResponse =
+            await client.SendAsync(authorizedRequest, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, authorizedResponse.StatusCode);
+
+        // A second CAS sign-in on the browser that already holds the session cookie: the cookie handler keeps
+        // its session key, so the session stays stored under the first service ticket.
+        using var secondChallengeRequest = signInResponse.GetRequestWithCookies("/login");
+        using var secondChallengeResponse =
+            await client.SendAsync(secondChallengeRequest, TestContext.Current.CancellationToken);
+        var secondQuery = QueryHelpers.ParseQuery(secondChallengeResponse.Headers.Location?.Query);
+        var secondValidateUrl = QueryHelpers.AddQueryString(secondQuery[Constants.Parameters.Service]!,
+            Constants.Parameters.Ticket, secondTicket);
+        using var secondSignInRequest = secondChallengeResponse.GetRequestWithCookies(secondValidateUrl);
+        secondSignInRequest.Headers.Add("Cookie", authorizedRequest.Headers.GetValues("Cookie"));
+        using var secondSignInResponse =
+            await client.SendAsync(secondSignInRequest, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Redirect, secondSignInResponse.StatusCode);
+
+        // Act
+        using var logoutContent = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["logoutRequest"] =
+                $@"<samlp:LogoutRequest xmlns:samlp=""urn:oasis:names:tc:SAML:2.0:protocol"" ID=""{Guid.NewGuid()}"" Version=""2.0"" IssueInstant=""{DateTime.UtcNow:o}"">
+    <saml:NameID xmlns:saml=""urn:oasis:names:tc:SAML:2.0:assertion"">@NOT_USED@</saml:NameID>
+    <samlp:SessionIndex>{secondTicket}</samlp:SessionIndex></samlp:LogoutRequest>"
+        });
+        using var logoutResponse = await client.PostAsync("/cas-logout", logoutContent, TestContext.Current.CancellationToken);
+
+        // Assert: the notification names the second service ticket, and the session is gone all the same.
+        using var postLogoutRequest = signInResponse.GetRequestWithCookies("/");
+        using var postLogoutResponse =
+            await client.SendAsync(postLogoutRequest, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, postLogoutResponse.StatusCode);
+    }
+
+    [Fact]
     public async Task SignedInSession_WithoutSessionStoreWired_ShouldStayAuthenticatedAfterBackChannelLogout()
     {
         // Arrange

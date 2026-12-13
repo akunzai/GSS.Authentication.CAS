@@ -52,6 +52,11 @@ Without that wiring, the cookie carries the full encrypted ticket rather than a 
 authentication never consults the store at all: removing an entry has no effect on an already-issued cookie,
 which stays valid until it expires or is re-issued.
 
+A user who signs in through CAS again on a browser that already has a session keeps that session: ASP.NET Core
+renews the existing entry instead of storing a new one. `DistributedCacheTicketStore` then also records the new
+service ticket as an alias of the session, so a logout notification for either ticket removes it. This relies on
+the entry being keyed by the service ticket, which is what the default `TicketIdFactory` does.
+
 The OWIN equivalent uses `IAuthenticationSessionStore` and
 `DistributedCacheIAuthenticationSessionStore`; see [`owin/OwinSample`](../owin/OwinSample/).
 

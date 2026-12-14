@@ -50,6 +50,36 @@ services:
         aliases:
           - auth.dev.localhost
 
+  # Native Apereo CAS, opt-in: `compose --profile apereo up -d cas`.
+  # The stock image is configured only by the mounted files below.
+  cas:
+    # https://hub.docker.com/r/apereo/cas — pin the release for reproducible E2E runs
+    image: docker.io/apereo/cas:8.0.5
+    profiles:
+      - apereo
+    environment:
+      # The entrypoint defaults to -Xmx4096M; a dev server with one user needs far less.
+      JVM_MEM_OPTS: -Xms256m -Xmx1g
+    volumes:
+      - type: bind
+        source: ${LOCAL_WORKSPACE_FOLDER:-..}/.devcontainer/cas/config/cas.properties
+        target: /etc/cas/config/cas.properties
+        read_only: true
+      - type: bind
+        source: ${LOCAL_WORKSPACE_FOLDER:-..}/.devcontainer/cas/services
+        target: /etc/cas/services
+        read_only: true
+    ports:
+      - 127.0.0.1:8444:8444
+    secrets:
+      - cert.pem
+      - key.pem
+    networks:
+      default:
+        # Same reason as the keycloak alias above.
+        aliases:
+          - cas.dev.localhost
+
   redis:
     # https://hub.docker.com/_/redis — pin major tag for reproducible CI pulls / cache hits
     image: redis:8-alpine

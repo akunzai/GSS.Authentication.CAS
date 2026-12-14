@@ -8,7 +8,11 @@ on:
       - 'e2e/**'
       - 'mise.toml'
       - '.github/workflows/e2e-tests.yml'
-  # Run manually for sample or dev container changes; select the sample below.
+      # Image tags and CAS server configuration, so Dependabot bumps get tested
+      - '.devcontainer/compose.yaml'
+      - '.devcontainer/compose.ci.yaml'
+      - '.devcontainer/cas/**'
+  # Run manually for sample or Keycloak image changes; select the sample below.
   workflow_dispatch:
     inputs:
       enable_video:
@@ -32,6 +36,7 @@ on:
           - React
           - Blazor
           - Basic
+          - Apereo
         default: All
 
 concurrency:
@@ -50,6 +55,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # cas_server picks the CAS server the job starts. group is what
+        # workflow_dispatch's sample_to_test selects; it defaults to name.
         include:
           - name: MVC
             project: samples/AspNetCoreMvcSample
@@ -71,12 +78,35 @@ jobs:
             project: samples/AspNetCoreSample
             playwright_project: basic
             url: "https://localhost:5001"
+          # The basic sample against native Apereo CAS, once per protocol version
+          - name: Apereo CAS 1.0
+            group: Apereo
+            cas_server: apereo
+            protocol_version: 1
+            project: samples/AspNetCoreSample
+            playwright_project: apereo
+            url: "https://localhost:5001"
+          - name: Apereo CAS 2.0
+            group: Apereo
+            cas_server: apereo
+            protocol_version: 2
+            project: samples/AspNetCoreSample
+            playwright_project: apereo
+            url: "https://localhost:5001"
+          - name: Apereo CAS 3.0
+            group: Apereo
+            cas_server: apereo
+            protocol_version: 3
+            project: samples/AspNetCoreSample
+            playwright_project: apereo
+            url: "https://localhost:5001"
 
     env:
       PLAYWRIGHT_VIDEO: ${{ github.event.inputs.enable_video }}
       PLAYWRIGHT_TRACE: ${{ github.event.inputs.enable_trace }}
       SAMPLE_BASE_URL: ${{ matrix.url }}
       PROXY_TARGET: ${{ matrix.url }}
+      CAS_PROTOCOL_VERSION: ${{ matrix.protocol_version }}
 
     steps:
       - name: Check if job should run
@@ -86,9 +116,9 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           SAMPLE_TO_TEST: ${{ github.event.inputs.sample_to_test }}
-          MATRIX_NAME: ${{ matrix.name }}
+          MATRIX_GROUP: ${{ matrix.group || matrix.name }}
         run: |
-          if [[ "$EVENT_NAME" != "workflow_dispatch" ]] || [[ "$SAMPLE_TO_TEST" == "All" ]] || [[ "$SAMPLE_TO_TEST" == "$MATRIX_NAME" ]]; then
+          if [[ "$EVENT_NAME" != "workflow_dispatch" ]] || [[ "$SAMPLE_TO_TEST" == "All" ]] || [[ "$SAMPLE_TO_TEST" == "$MATRIX_GROUP" ]]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -109,7 +139,7 @@ jobs:
             -keyout .devcontainer/.secrets/key.pem \
             -out .devcontainer/.secrets/cert.pem \
             -subj "/CN=auth.dev.localhost" \
-            -addext "subjectAltName=DNS:auth.dev.localhost,DNS:localhost"
+            -addext "subjectAltName=DNS:auth.dev.localhost,DNS:cas.dev.localhost,DNS:localhost"
 
           chmod 644 .devcontainer/.secrets/cert.pem
           chmod 644 .devcontainer/.secrets/key.pem
@@ -118,7 +148,7 @@ jobs:
           sudo update-ca-certificates
 
       - name: Set up Docker Buildx
-        if: steps.check.outputs.run == 'true'
+        if: steps.check.outputs.run == 'true' && matrix.cas_server != 'apereo'
         uses: docker/setup-buildx-action@v4
 
       # type=gha only persists reliably via docker/build-push-action (or bake-action).
@@ -131,7 +161,7 @@ jobs:
         run: docker compose pull redis
 
       - name: Build Keycloak image with CAS protocol
-        if: steps.check.outputs.run == 'true'
+        if: steps.check.outputs.run == 'true' && matrix.cas_server != 'apereo'
         uses: docker/build-push-action@v7
         with:
           context: .devcontainer/keycloak
@@ -142,7 +172,7 @@ jobs:
           cache-to: type=gha,scope=keycloak,mode=max
 
       - name: Start Keycloak
-        if: steps.check.outputs.run == 'true'
+        if: steps.check.outputs.run == 'true' && matrix.cas_server != 'apereo'
         run: |
           cd .devcontainer
           docker compose -f compose.yaml -f compose.ci.yaml up -d keycloak
@@ -150,7 +180,7 @@ jobs:
           LOCAL_WORKSPACE_FOLDER: ${{ github.workspace }}
 
       - name: Wait for Keycloak to be ready
-        if: steps.check.outputs.run == 'true'
+        if: steps.check.outputs.run == 'true' && matrix.cas_server != 'apereo'
         run: |
           echo "Waiting for Keycloak to be ready..."
           for i in {1..36}; do
@@ -163,6 +193,30 @@ jobs:
           done
           echo "Keycloak failed to start"
           docker compose -f .devcontainer/compose.yaml -f .devcontainer/compose.ci.yaml logs keycloak
+          exit 1
+
+      - name: Start Apereo CAS
+        if: steps.check.outputs.run == 'true' && matrix.cas_server == 'apereo'
+        run: |
+          cd .devcontainer
+          docker compose -f compose.yaml -f compose.ci.yaml --profile apereo up -d cas
+        env:
+          LOCAL_WORKSPACE_FOLDER: ${{ github.workspace }}
+
+      - name: Wait for Apereo CAS to be ready
+        if: steps.check.outputs.run == 'true' && matrix.cas_server == 'apereo'
+        run: |
+          echo "Waiting for Apereo CAS to be ready..."
+          for i in {1..36}; do
+            if curl -sf https://cas.dev.localhost:8444/cas/login > /dev/null; then
+              echo "Apereo CAS is ready!"
+              exit 0
+            fi
+            echo "Attempt $i/36: Apereo CAS not ready yet, waiting 5s..."
+            sleep 5
+          done
+          echo "Apereo CAS failed to start"
+          docker compose -f .devcontainer/compose.yaml -f .devcontainer/compose.ci.yaml --profile apereo logs cas
           exit 1
 
       - name: Set up .NET SDK
@@ -215,7 +269,14 @@ jobs:
 
       - name: Start sample application
         if: steps.check.outputs.run == 'true'
+        env:
+          # Empty for the Keycloak jobs, which keep the sample's appsettings.json.
+          CAS_SERVER_URL_BASE: ${{ matrix.cas_server == 'apereo' && 'https://cas.dev.localhost:8444/cas' || '' }}
         run: |
+          if [[ -n "$CAS_SERVER_URL_BASE" ]]; then
+            export CAS__ServerUrlBase="$CAS_SERVER_URL_BASE"
+            export CAS__ProtocolVersion="$CAS_PROTOCOL_VERSION"
+          fi
           dotnet run --project ${{ matrix.project }} --urls "${{ matrix.url }}" &
           echo $! > /tmp/sample-app.pid
 
@@ -251,16 +312,18 @@ jobs:
             kill "$(cat /tmp/sample-app.pid)" || true
           fi
 
-      - name: Show Keycloak logs on failure
+      - name: Show CAS server logs on failure
         if: failure() && steps.check.outputs.run == 'true'
+        env:
+          SERVICE: ${{ matrix.cas_server == 'apereo' && 'cas' || 'keycloak' }}
         run: |
           cd .devcontainer
-          docker compose logs keycloak
+          docker compose -f compose.yaml -f compose.ci.yaml --profile apereo logs "$SERVICE"
 
-      - name: Stop Keycloak
+      - name: Stop CAS server
         if: always() && steps.check.outputs.run == 'true'
         run: |
           cd .devcontainer
-          docker compose -f compose.yaml -f compose.ci.yaml down
+          docker compose -f compose.yaml -f compose.ci.yaml --profile apereo down
         env:
           LOCAL_WORKSPACE_FOLDER: ${{ github.workspace }}

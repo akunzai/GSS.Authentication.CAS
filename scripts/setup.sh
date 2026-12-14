@@ -490,7 +490,7 @@ if ! report check_e2e_deps; then
 fi
 say "Run a project as in docs/agents/verification.md, e.g. for Apereo CAS:"
 note "  CAS__ServerUrlBase=https://cas.dev.localhost:8444/cas CAS__SingleLogout=true CAS__ProxyCallbackPath=/proxy-callback-cas \\"
-note "  ASPNETCORE_Kestrel__Certificates__Default__Path=$CERT ASPNETCORE_Kestrel__Certificates__Default__KeyPath=$KEY \\"
+note "  ASPNETCORE_Kestrel__Certificates__Default__Path=$PWD/$CERT ASPNETCORE_Kestrel__Certificates__Default__KeyPath=$PWD/$KEY \\"
 note "  dotnet run --project samples/AspNetCoreSample --urls https://app.dev.localhost:5001 &"
 note "  cd e2e && bun run test --project=apereo"
 note "Agents confirm the environment with: scripts/setup.sh --check"

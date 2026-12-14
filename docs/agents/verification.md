@@ -111,8 +111,19 @@ against a native Apereo CAS server instead of Keycloak's CAS extension:
 The last two need CAS to call the sample back, so the sample serves
 `https://app.dev.localhost:5001` with the dev certificate, which covers that
 name and which CAS trusts. Compose maps `app.dev.localhost` to the host inside
-the CAS container. Run the project once per protocol version, with the sample
-and the spec told the same version:
+the CAS container. Two traps:
+
+- Give Kestrel the certificate as an absolute path. A relative one resolves
+  against the sample's project directory, not the repository root.
+- .NET 10 binds a `*.localhost` URL to loopback only
+  ([localhost TLD](https://learn.microsoft.com/aspnet/core/test/localhost-tld)).
+  That works with Podman on macOS, whose host gateway forwards to loopback. On
+  Linux the host gateway is the bridge address, so listen on
+  `--urls https://0.0.0.0:5001` instead, as CI does, and keep browsing
+  `https://app.dev.localhost:5001`.
+
+Run the project once per protocol version, with the sample and the spec told
+the same version:
 
 ```sh
 cd .devcontainer && ${CONTAINER_COMPOSE:-podman compose} --profile apereo up -d cas
@@ -121,8 +132,8 @@ curl -sk -o /dev/null -w '%{http_code}\n' https://cas.dev.localhost:8444/cas/log
 # per protocol version: 1, 2 or 3
 CAS__ServerUrlBase=https://cas.dev.localhost:8444/cas CAS__ProtocolVersion=3 \
   CAS__SingleLogout=true CAS__ProxyCallbackPath=/proxy-callback-cas \
-  ASPNETCORE_Kestrel__Certificates__Default__Path=.devcontainer/.secrets/cert.pem \
-  ASPNETCORE_Kestrel__Certificates__Default__KeyPath=.devcontainer/.secrets/key.pem \
+  ASPNETCORE_Kestrel__Certificates__Default__Path="$PWD/.devcontainer/.secrets/cert.pem" \
+  ASPNETCORE_Kestrel__Certificates__Default__KeyPath="$PWD/.devcontainer/.secrets/key.pem" \
   dotnet run --project samples/AspNetCoreSample --urls https://app.dev.localhost:5001 &
 cd e2e && CAS_PROTOCOL_VERSION=3 bun run test --project=apereo
 ```

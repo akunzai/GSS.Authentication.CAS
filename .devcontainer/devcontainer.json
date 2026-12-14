@@ -22,6 +22,10 @@
     "8443": {
       "label": "Keycloak",
       "protocol": "https"
+    },
+    "8444": {
+      "label": "Apereo CAS",
+      "protocol": "https"
     }
   },
   "otherPortsAttributes": {

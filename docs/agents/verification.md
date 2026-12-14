@@ -47,7 +47,8 @@ build is wrong.
 | Coverage report | `dotnet test --coverage --coverage-output-format cobertura --ignore-exit-code 8` |
 | React sample client | `bun run lint && bun run build` in `samples/AspNetCoreReactSample/ClientApp` |
 | OWIN targets (`net48`) | `cd owin && msbuild -noLogo -verbosity:minimal -restore` — Windows + MSBuild only |
-| Browser E2E | See Browser E2E below; the suite needs Keycloak and a sample app already listening |
+| Browser E2E environment ready | `scripts/setup.sh --check` — non-interactive; lists what is missing and exits non-zero |
+| Browser E2E | See Browser E2E below; the suite needs a CAS server and a sample app already listening |
 
 **A flaky test gets its cause fixed.** A sleep, a retry until green, or a
 skip only hides it. Where the cause cannot be found, delete the test and say
@@ -62,6 +63,12 @@ until it is.
 Playwright has no `webServer` block, so nothing starts the stack for you.
 One Playwright project per sample, each expecting its own port. Run one
 project at a time, in this order.
+
+Start with `scripts/setup.sh --check`. It exits 0 only when the toolchain,
+container engine, certificates, the CAS servers named by `CAS_E2E_SERVERS`
+(in `mise.local.toml`; Keycloak when unset) and the Playwright install are
+all in place, and otherwise names each missing piece. Only that output is
+proof the environment is ready.
 
 ```sh
 # once per machine, and after a Keycloak image rebuild
@@ -86,11 +93,35 @@ cd e2e && bun run test --project=basic
 | `blazor` | `samples/BlazorSample` | `https://localhost:5003` |
 | `identity` | `samples/AspNetCoreIdentitySample` | `https://localhost:5004` |
 | `react` | `samples/AspNetCoreReactSample` | `https://localhost:5005` |
+| `apereo` | `samples/AspNetCoreSample`, pointed at Apereo CAS | `https://localhost:5001` |
+
+### Apereo CAS
+
+The `apereo` project runs the basic specs plus `apereo.spec.ts` against a
+native Apereo CAS server instead of Keycloak's CAS extension. It checks the
+principal and the attribute claims each protocol version yields: CAS 1.0
+carries none; CAS 2.0 and 3.0 carry `cn` and `email`. Run it once per
+protocol version, with the sample and the spec told the same version:
+
+```sh
+cd .devcontainer && ${CONTAINER_COMPOSE:-podman compose} --profile apereo up -d cas
+curl -sk -o /dev/null -w '%{http_code}\n' https://cas.dev.localhost:8444/cas/login   # want 200; startup takes a minute or two
+
+# per protocol version: 1, 2 or 3
+CAS__ServerUrlBase=https://cas.dev.localhost:8444/cas CAS__ProtocolVersion=3 \
+  dotnet run --project samples/AspNetCoreSample --urls https://localhost:5001 &
+cd e2e && CAS_PROTOCOL_VERSION=3 bun run test --project=apereo
+```
+
+Its configuration is `.devcontainer/cas/`: `cas.properties` and one service
+definition admitting `https://localhost:*`. The `apereo` project and the
+Keycloak `basic` project share port 5001, so stop one sample before
+starting the other.
 
 `.github/workflows/e2e-tests.yml` runs one matrix job per row and is the
 reference when this drifts.
 
-All five projects pass on macOS arm64 with rootless container engines (such as Podman) and Docker, so a failure
+All six projects pass on macOS arm64 with rootless container engines (such as Podman) and Docker, so a failure
 here is a signal, not an environment quirk. Where a machine lacks a container engine
 or mkcert, say the suite did not run rather than claiming
 a pass. `auth.dev.localhost` needs no `/etc/hosts` entry.
@@ -104,25 +135,28 @@ Run once, by a person. The commands above fail until they are done.
 
 - [ ] Install the toolchain: `mise install` (.NET 11 SDK, the net10.0
       ASP.NET Core runtime, Bun).
-- [ ] Install a container engine (Podman recommended, or Docker) and mkcert, for the Keycloak-backed E2E suite.
-- [ ] Issue the TLS certificate Keycloak mounts, without `sudo`:
-      `cd .devcontainer && mkdir -p .secrets && mkcert -cert-file .secrets/cert.pem -key-file .secrets/key.pem auth.dev.localhost`.
-      Trusting the CA is in `.devcontainer/README.md`. `auth.dev.localhost` needs no `/etc/hosts` entry.
+- [ ] Install a container engine (Podman recommended, or Docker) and mkcert, for the E2E suite.
+- [ ] Issue the TLS certificate Keycloak and Apereo CAS mount, without `sudo`:
+      `cd .devcontainer && mkdir -p .secrets && mkcert -cert-file .secrets/cert.pem -key-file .secrets/key.pem auth.dev.localhost cas.dev.localhost`.
+      Trusting the CA is in `.devcontainer/README.md`. Neither name needs an `/etc/hosts` entry.
 - [ ] Trust the ASP.NET Core dev certificate: `dotnet dev-certs https --trust`.
 - [ ] For the OWIN targets outside Windows, install Mono. See
       `docs/agents/lessons-learned.md` first; `--filter` does not work
       under it, and one test fails on Apple Silicon on unmodified `main`.
 
-The `wizard` skill can turn this list into an interactive script. Do not
-have an agent run that script.
+`scripts/setup.sh` walks a person through this list and the E2E setup
+below, and saves `CONTAINER_COMPOSE` and `CAS_E2E_SERVERS` to
+`mise.local.toml`. It prompts, so an agent never runs it without
+`--check`.
 
 ## Ports
 
 Not applicable to the gate. The library has no listening service, so
 several agents can run `dotnet test` in the same clone at once.
 
-The dev container's Keycloak and the sample apps do listen, and their
-ports are fixed. **Only one agent runs the E2E stack at a time.**
+The dev container's Keycloak (8443), Apereo CAS (8444) and the sample apps
+do listen, and their ports are fixed. `scripts/setup.sh --check` reports a
+CAS server port held by another process. **Only one agent runs the E2E stack at a time.**
 
 ## Capturing evidence
 
@@ -166,3 +200,4 @@ rather than recording it here as one this repo cannot run.
 <!-- drift:file .devcontainer/devcontainer.json -->
 <!-- drift:file .devcontainer/compose.yaml -->
 <!-- drift:file e2e/playwright.config.ts -->
+<!-- drift:file scripts/setup.sh -->

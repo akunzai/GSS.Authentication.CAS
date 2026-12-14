@@ -35,4 +35,4 @@ Pinned in `mise.toml`:
 > [!WARNING]
 > **OWIN ecosystem is frozen** — `Microsoft.Owin.*` 4.2.3, `Sustainsys.Saml2.AspNetCore2` 2.11.0 final.
 
-- E2E tests require Keycloak + CAS protocol extension (`.devcontainer/`).
+- E2E tests require Keycloak + CAS protocol extension (`.devcontainer/`); the `apereo` project needs Apereo CAS instead (compose profile `apereo`). `scripts/setup.sh --check` says what is missing.

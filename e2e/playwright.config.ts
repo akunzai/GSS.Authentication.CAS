@@ -41,5 +41,13 @@ export default defineConfig({
       testMatch: 'aspnetcore-react.spec.ts',
       use: { baseURL: SAMPLE_BASE_URL ?? 'https://localhost:5005' },
     },
+    {
+      // The basic sample against Apereo CAS instead of Keycloak; start the sample with
+      // CAS__ServerUrlBase=https://cas.dev.localhost:8444/cas and CAS__ProtocolVersion.
+      name: 'apereo',
+      testMatch: ['aspnetcore.spec.ts', 'apereo.spec.ts'],
+      metadata: { casServer: 'apereo' },
+      use: { baseURL: SAMPLE_BASE_URL ?? 'https://localhost:5001' },
+    },
   ],
 });

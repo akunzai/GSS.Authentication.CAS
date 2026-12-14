@@ -1,11 +1,11 @@
 import { expect, type Page } from '@playwright/test';
-import { KeycloakLoginPage } from './keycloak-login-page';
+import { CasServerLoginPage } from './cas-server';
 import { LoginPage } from './login-page';
 
 export const TEST_USERNAME = 'test';
 export const TEST_PASSWORD = 'test';
 
-/** Selects the CAS scheme and completes the Keycloak login when it's offered. Returns false when CAS isn't a configured scheme. */
+/** Selects the CAS scheme and completes the CAS server's login when it's offered. Returns false when CAS isn't a configured scheme. */
 export async function loginWithCas(page: Page, baseURL: string): Promise<boolean> {
   const loginPage = new LoginPage(page);
   // The React sample fetches its scheme list asynchronously, so the button can render after navigation settles.
@@ -15,10 +15,10 @@ export async function loginWithCas(page: Page, baseURL: string): Promise<boolean
   }
   await loginPage.selectCas();
 
-  const keycloakPage = new KeycloakLoginPage(page);
-  if (await keycloakPage.isOnLoginPage()) {
-    await keycloakPage.login(TEST_USERNAME, TEST_PASSWORD);
-    await keycloakPage.waitForRedirect(baseURL);
+  const casServerPage = new CasServerLoginPage(page);
+  if (await casServerPage.isOnLoginPage()) {
+    await casServerPage.login(TEST_USERNAME, TEST_PASSWORD);
+    await casServerPage.waitForRedirect(baseURL);
   }
   return true;
 }

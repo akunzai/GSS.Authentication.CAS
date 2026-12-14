@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { TEST_PASSWORD, TEST_USERNAME } from '../support/helpers';
-import { KeycloakLoginPage } from '../support/keycloak-login-page';
+import { CasServerLoginPage } from '../support/cas-server';
 
 const LOGIN_PATH = '/Identity/Account/Login';
 
@@ -40,7 +40,7 @@ test('full login flow with external provider shows user info', async ({ page, ba
 
   await casButton.click();
 
-  const keycloakPage = new KeycloakLoginPage(page);
+  const keycloakPage = new CasServerLoginPage(page);
   if (await keycloakPage.isOnLoginPage()) {
     await keycloakPage.login(TEST_USERNAME, TEST_PASSWORD);
     await page.waitForURL((url) => url.href.startsWith(baseURL!), { timeout: 15000 });

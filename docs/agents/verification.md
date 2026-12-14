@@ -93,15 +93,26 @@ cd e2e && bun run test --project=basic
 | `blazor` | `samples/BlazorSample` | `https://localhost:5003` |
 | `identity` | `samples/AspNetCoreIdentitySample` | `https://localhost:5004` |
 | `react` | `samples/AspNetCoreReactSample` | `https://localhost:5005` |
-| `apereo` | `samples/AspNetCoreSample`, pointed at Apereo CAS | `https://localhost:5001` |
+| `apereo` | `samples/AspNetCoreSample`, pointed at Apereo CAS | `https://app.dev.localhost:5001` |
 
 ### Apereo CAS
 
-The `apereo` project runs the basic specs plus `apereo.spec.ts` against a
-native Apereo CAS server instead of Keycloak's CAS extension. It checks the
-principal and the attribute claims each protocol version yields: CAS 1.0
-carries none; CAS 2.0 and 3.0 carry `cn` and `email`. Run it once per
-protocol version, with the sample and the spec told the same version:
+The `apereo` project runs the basic specs plus the `apereo*.spec.ts` files
+against a native Apereo CAS server instead of Keycloak's CAS extension:
+
+- `apereo.spec.ts`: the principal and the attribute claims each protocol
+  version yields. CAS 1.0 carries none; CAS 2.0 and 3.0 carry `cn` and `email`.
+- `apereo-proxy.spec.ts`: CAS delivers a PGT to the sample's proxy callback,
+  and the sample's `/Proxy` page trades it for a proxy ticket that validates.
+  Skipped on CAS 1.0, which has no proxy tickets.
+- `apereo-slo.spec.ts`: logging out at CAS, not at the sample, ends the sample
+  session through the back-channel `logoutRequest`.
+
+The last two need CAS to call the sample back, so the sample serves
+`https://app.dev.localhost:5001` with the dev certificate, which covers that
+name and which CAS trusts. Compose maps `app.dev.localhost` to the host inside
+the CAS container. Run the project once per protocol version, with the sample
+and the spec told the same version:
 
 ```sh
 cd .devcontainer && ${CONTAINER_COMPOSE:-podman compose} --profile apereo up -d cas
@@ -109,12 +120,18 @@ curl -sk -o /dev/null -w '%{http_code}\n' https://cas.dev.localhost:8444/cas/log
 
 # per protocol version: 1, 2 or 3
 CAS__ServerUrlBase=https://cas.dev.localhost:8444/cas CAS__ProtocolVersion=3 \
-  dotnet run --project samples/AspNetCoreSample --urls https://localhost:5001 &
+  CAS__SingleLogout=true CAS__ProxyCallbackPath=/proxy-callback-cas \
+  ASPNETCORE_Kestrel__Certificates__Default__Path=.devcontainer/.secrets/cert.pem \
+  ASPNETCORE_Kestrel__Certificates__Default__KeyPath=.devcontainer/.secrets/key.pem \
+  dotnet run --project samples/AspNetCoreSample --urls https://app.dev.localhost:5001 &
 cd e2e && CAS_PROTOCOL_VERSION=3 bun run test --project=apereo
 ```
 
 Its configuration is `.devcontainer/cas/`: `cas.properties` and one service
-definition admitting `https://localhost:*`. The `apereo` project and the
+definition admitting `https://localhost:*` and `https://app.dev.localhost:*`,
+which may also proxy. A certificate issued before `app.dev.localhost` was
+added fails `scripts/setup.sh --check`; reissue it and recreate the `cas`
+container, which reads the certificate at startup. The `apereo` project and the
 Keycloak `basic` project share port 5001, so stop one sample before
 starting the other.
 
@@ -137,7 +154,7 @@ Run once, by a person. The commands above fail until they are done.
       ASP.NET Core runtime, Bun).
 - [ ] Install a container engine (Podman recommended, or Docker) and mkcert, for the E2E suite.
 - [ ] Issue the TLS certificate Keycloak and Apereo CAS mount, without `sudo`:
-      `cd .devcontainer && mkdir -p .secrets && mkcert -cert-file .secrets/cert.pem -key-file .secrets/key.pem auth.dev.localhost cas.dev.localhost`.
+      `cd .devcontainer && mkdir -p .secrets && mkcert -cert-file .secrets/cert.pem -key-file .secrets/key.pem auth.dev.localhost cas.dev.localhost app.dev.localhost`.
       Trusting the CA is in `.devcontainer/README.md`. Neither name needs an `/etc/hosts` entry.
 - [ ] Trust the ASP.NET Core dev certificate: `dotnet dev-certs https --trust`.
 - [ ] For the OWIN targets outside Windows, install Mono. See

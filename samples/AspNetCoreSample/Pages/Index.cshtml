@@ -1,6 +1,7 @@
 @page
 @using Microsoft.AspNetCore.Authentication
 @inject IAuthenticationService AuthenticationService
+@inject IConfiguration Configuration
 @model IndexModel
 @{
     ViewData["Title"] = "Home";
@@ -37,6 +38,10 @@
         </details>
     }
 
+    @if (!string.IsNullOrWhiteSpace(Configuration["CAS:ProxyCallbackPath"]) && User.HasClaim("auth_scheme", "CAS"))
+    {
+        <p><a asp-page="/Proxy">Try a Proxy Ticket</a></p>
+    }
     <form method="post" asp-page="/Account/Logout">
         <button type="submit" class="btn btn-danger">Logout</button>
     </form>

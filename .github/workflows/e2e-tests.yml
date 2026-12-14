@@ -325,6 +325,21 @@ jobs:
             kill "$(cat /tmp/sample-app.pid)" || true
           fi
 
+      # One Apereo job once stopped answering every request mid-run, with nothing in the
+      # CAS log. These tell a stalled JVM (busy or blocked threads in the dump) from
+      # requests that never reached it (idle Jetty threads, curl timing out).
+      - name: Diagnose Apereo CAS on failure
+        if: failure() && steps.check.outputs.run == 'true' && matrix.cas_server == 'apereo'
+        working-directory: .devcontainer
+        run: |
+          set -x
+          curl -sv --max-time 15 -o /dev/null https://cas.dev.localhost:8444/cas/login || true
+          docker stats --no-stream || true
+          docker compose -f compose.yaml -f compose.ci.yaml --profile apereo exec -T cas jcmd 1 GC.heap_info || true
+          docker compose -f compose.yaml -f compose.ci.yaml --profile apereo exec -T cas jcmd 1 Thread.print || true
+        env:
+          LOCAL_WORKSPACE_FOLDER: ${{ github.workspace }}
+
       - name: Show CAS server logs on failure
         if: failure() && steps.check.outputs.run == 'true'
         env:

@@ -42,12 +42,13 @@ export default defineConfig({
       use: { baseURL: SAMPLE_BASE_URL ?? 'https://localhost:5005' },
     },
     {
-      // The basic sample against Apereo CAS instead of Keycloak; start the sample with
-      // CAS__ServerUrlBase=https://cas.dev.localhost:8444/cas and CAS__ProtocolVersion.
+      // The basic sample against Apereo CAS instead of Keycloak, on app.dev.localhost so that
+      // CAS can call it back (proxy callback, back-channel logout). docs/agents/verification.md
+      // has the environment the sample needs.
       name: 'apereo',
-      testMatch: ['aspnetcore.spec.ts', 'apereo.spec.ts'],
+      testMatch: ['aspnetcore.spec.ts', 'apereo*.spec.ts'],
       metadata: { casServer: 'apereo' },
-      use: { baseURL: SAMPLE_BASE_URL ?? 'https://localhost:5001' },
+      use: { baseURL: SAMPLE_BASE_URL ?? 'https://app.dev.localhost:5001' },
     },
   ],
 });

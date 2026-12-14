@@ -8,6 +8,16 @@ const HOSTS: Record<CasServer, string> = {
   apereo: 'cas.dev.localhost',
 };
 
+const BASE_URLS: Record<CasServer, string> = {
+  keycloak: 'https://auth.dev.localhost:8443/realms/demo/protocol/cas',
+  apereo: 'https://cas.dev.localhost:8444/cas',
+};
+
+/** The current project's CAS server URL base, the sample's CAS:ServerUrlBase. */
+export function casServerUrlBase(): string {
+  return BASE_URLS[currentCasServer()];
+}
+
 /** The CAS server of the running project; Keycloak unless the project says otherwise. */
 export function currentCasServer(): CasServer {
   return (test.info().project.metadata?.casServer as CasServer | undefined) ?? 'keycloak';

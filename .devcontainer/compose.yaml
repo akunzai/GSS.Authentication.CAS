@@ -60,6 +60,20 @@ services:
     environment:
       # The entrypoint defaults to -Xmx4096M; a dev server with one user needs far less.
       JVM_MEM_OPTS: -Xms256m -Xmx1g
+    # Trust the dev certificate for CAS's own calls (proxy callback, back-channel
+    # logout), then start CAS as the image does. cas.properties names the file.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        keytool -importcert -noprompt -alias dev -file /run/secrets/cert.pem
+        -keystore /tmp/cas-truststore.p12 -storetype PKCS12 -storepass changeit
+        && exec /docker/entrypoint.sh
+    # A sample app started on https://app.dev.localhost runs on the host. Browsers send
+    # *.localhost to loopback; inside this container the name has to point at the host.
+    # https://docs.docker.com/reference/compose-file/services/#extra_hosts
+    extra_hosts:
+      - app.dev.localhost:host-gateway
     volumes:
       - type: bind
         source: ${LOCAL_WORKSPACE_FOLDER:-..}/.devcontainer/cas/config/cas.properties

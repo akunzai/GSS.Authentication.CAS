@@ -98,3 +98,9 @@ The middleware looks at every form post the application receives, so it leaves a
 
 A request the callback refuses is dropped without an error. The middleware logs it at debug level (verbose on
 OWIN) under its own category, so turn that up when Single Sign-Out stops working.
+
+## Testing
+
+The E2E suite checks back-channel Single Sign-Out against Apereo CAS (`e2e/tests/apereo-slo.spec.ts`): it signs in
+to the sample, logs out at the CAS server directly, and expects the sample's session to be gone. Only the
+`logoutRequest` CAS posts can end it, because the browser still holds the sample's cookie.

@@ -17,7 +17,7 @@
 # set up TLS certs in Host. Names under .localhost resolve to loopback, so
 # this does not edit /etc/hosts and does not need sudo.
 mkdir -p .secrets
-mkcert -cert-file .secrets/cert.pem -key-file .secrets/key.pem auth.dev.localhost cas.dev.localhost
+mkcert -cert-file .secrets/cert.pem -key-file .secrets/key.pem auth.dev.localhost cas.dev.localhost app.dev.localhost
 
 # starting container
 podman compose up -d
@@ -29,7 +29,7 @@ podman compose --profile apereo up -d cas
 dotnet run --project ../samples/AspNetCoreSample/AspNetCoreSample.csproj
 ```
 
-Names under `.localhost` resolve to loopback on macOS, Windows, and current Linux ([RFC 6761](https://datatracker.ietf.org/doc/html/rfc6761#section-6.3)). Delete existing files in `.secrets` before regenerating a certificate that was issued for `auth.dev.local`, or for `auth.dev.localhost` alone: Apereo CAS needs `cas.dev.localhost` in it too.
+Names under `.localhost` resolve to loopback on macOS, Windows, and current Linux ([RFC 6761](https://datatracker.ietf.org/doc/html/rfc6761#section-6.3)). Delete existing files in `.secrets` before regenerating a certificate that was issued for `auth.dev.local`, or without all three names: Apereo CAS serves `cas.dev.localhost`, and calls back the sample apps on `app.dev.localhost`.
 
 Trust the mkcert CA once per machine. Certificate generation does not run `mkcert -install`.
 

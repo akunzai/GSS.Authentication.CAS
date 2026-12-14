@@ -138,6 +138,8 @@ service should only accept calls proxied through known intermediaries.
 
 ## Testing
 
-The Keycloak CAS protocol extension used by this repository's E2E suite does not implement proxy tickets, so
-`/proxy` and `/proxyValidate` are covered by unit tests only. Verify against a real Apereo CAS server before
-relying on this in production.
+The E2E suite runs the whole round trip against Apereo CAS (`e2e/tests/apereo-proxy.spec.ts`): CAS delivers the
+PGT to the sample's callback over HTTPS, and the sample's `/Proxy` page
+(`samples/AspNetCoreSample/Pages/Proxy.cshtml.cs`) trades it for a proxy ticket with `CasProxyTicketProvider`
+and validates it with `Cas20ProxyTicketValidator` or `Cas30ProxyTicketValidator`. The Keycloak CAS protocol
+extension the other E2E projects use does not implement proxy tickets.

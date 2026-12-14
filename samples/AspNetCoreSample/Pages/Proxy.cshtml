@@ -1,0 +1,27 @@
+@page
+@model ProxyModel
+@{
+    ViewData["Title"] = "Proxy";
+}
+
+<h1>Proxy Ticket</h1>
+@if (Model.Error != null)
+{
+    <p class="alert alert-danger" role="alert" data-testid="proxy-error">@Model.Error</p>
+}
+else
+{
+    <p>
+        The Proxy Granting Ticket bought a Proxy Ticket for <code>@Model.TargetService</code>, which validated as:
+    </p>
+    <dl>
+        <dt>Principal</dt>
+        <dd data-testid="proxy-principal">@Model.PrincipalName</dd>
+        <dt>Proxies</dt>
+        @foreach (var proxy in Model.Proxies)
+        {
+            <dd data-testid="proxy-chain">@proxy</dd>
+        }
+    </dl>
+}
+<a asp-page="/Index">Home</a>

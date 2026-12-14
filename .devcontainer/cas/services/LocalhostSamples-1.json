@@ -1,10 +1,14 @@
 {
   "@class": "org.apereo.cas.services.CasRegisteredService",
-  "serviceId": "^https://localhost:\\d+/.*",
+  "serviceId": "^https://(localhost|app\\.dev\\.localhost):\\d+/.*",
   "name": "LocalhostSamples",
   "id": 1,
-  "description": "The sample apps on https://localhost",
+  "description": "The sample apps on https://localhost and https://app.dev.localhost",
   "attributeReleasePolicy": {
     "@class": "org.apereo.cas.services.ReturnAllAttributeReleasePolicy"
+  },
+  "proxyPolicy": {
+    "@class": "org.apereo.cas.services.RegexMatchingRegisteredServiceProxyPolicy",
+    "pattern": "^https://app\\.dev\\.localhost:\\d+/.*"
   }
 }

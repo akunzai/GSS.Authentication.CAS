@@ -216,7 +216,7 @@ MISE_LOCAL=mise.local.toml
 SECRETS_DIR=.devcontainer/.secrets
 CERT="$SECRETS_DIR/cert.pem"
 KEY="$SECRETS_DIR/key.pem"
-CERT_NAMES=(auth.dev.localhost cas.dev.localhost)
+CERT_NAMES=(auth.dev.localhost cas.dev.localhost app.dev.localhost)
 KEYCLOAK_URL=https://auth.dev.localhost:8443/realms/demo
 APEREO_URL=https://cas.dev.localhost:8444/cas/login
 
@@ -489,7 +489,9 @@ if ! report check_e2e_deps; then
   report check_e2e_deps || SKIPPED+=("E2E dependencies")
 fi
 say "Run a project as in docs/agents/verification.md, e.g. for Apereo CAS:"
-note "  CAS__ServerUrlBase=https://cas.dev.localhost:8444/cas dotnet run --project samples/AspNetCoreSample --urls https://localhost:5001 &"
+note "  CAS__ServerUrlBase=https://cas.dev.localhost:8444/cas CAS__SingleLogout=true CAS__ProxyCallbackPath=/proxy-callback-cas \\"
+note "  ASPNETCORE_Kestrel__Certificates__Default__Path=$CERT ASPNETCORE_Kestrel__Certificates__Default__KeyPath=$KEY \\"
+note "  dotnet run --project samples/AspNetCoreSample --urls https://app.dev.localhost:5001 &"
 note "  cd e2e && bun run test --project=apereo"
 note "Agents confirm the environment with: scripts/setup.sh --check"
 pause

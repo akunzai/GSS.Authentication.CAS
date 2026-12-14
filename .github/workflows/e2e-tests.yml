@@ -85,21 +85,21 @@ jobs:
             protocol_version: 1
             project: samples/AspNetCoreSample
             playwright_project: apereo
-            url: "https://localhost:5001"
+            url: "https://app.dev.localhost:5001"
           - name: Apereo CAS 2.0
             group: Apereo
             cas_server: apereo
             protocol_version: 2
             project: samples/AspNetCoreSample
             playwright_project: apereo
-            url: "https://localhost:5001"
+            url: "https://app.dev.localhost:5001"
           - name: Apereo CAS 3.0
             group: Apereo
             cas_server: apereo
             protocol_version: 3
             project: samples/AspNetCoreSample
             playwright_project: apereo
-            url: "https://localhost:5001"
+            url: "https://app.dev.localhost:5001"
 
     env:
       PLAYWRIGHT_VIDEO: ${{ github.event.inputs.enable_video }}
@@ -139,7 +139,7 @@ jobs:
             -keyout .devcontainer/.secrets/key.pem \
             -out .devcontainer/.secrets/cert.pem \
             -subj "/CN=auth.dev.localhost" \
-            -addext "subjectAltName=DNS:auth.dev.localhost,DNS:cas.dev.localhost,DNS:localhost"
+            -addext "subjectAltName=DNS:auth.dev.localhost,DNS:cas.dev.localhost,DNS:app.dev.localhost,DNS:localhost"
 
           chmod 644 .devcontainer/.secrets/cert.pem
           chmod 644 .devcontainer/.secrets/key.pem
@@ -276,6 +276,12 @@ jobs:
           if [[ -n "$CAS_SERVER_URL_BASE" ]]; then
             export CAS__ServerUrlBase="$CAS_SERVER_URL_BASE"
             export CAS__ProtocolVersion="$CAS_PROTOCOL_VERSION"
+            # Apereo CAS calls the sample back on app.dev.localhost, so the sample serves the
+            # dev certificate that covers that name, which CAS trusts.
+            export CAS__SingleLogout=true
+            export CAS__ProxyCallbackPath=/proxy-callback-cas
+            export ASPNETCORE_Kestrel__Certificates__Default__Path="$GITHUB_WORKSPACE/.devcontainer/.secrets/cert.pem"
+            export ASPNETCORE_Kestrel__Certificates__Default__KeyPath="$GITHUB_WORKSPACE/.devcontainer/.secrets/key.pem"
           fi
           dotnet run --project ${{ matrix.project }} --urls "${{ matrix.url }}" &
           echo $! > /tmp/sample-app.pid

@@ -14,7 +14,7 @@ Thank you for your interest in contributing! This guide covers how to report iss
 
 - [.NET SDK 10.0+](https://dot.net) (11.0 recommended)
 - [mise](https://mise.jdx.dev) (pins [Bun](https://bun.com), for the React sample and `e2e/` suite)
-- [Podman](https://podman.io/) (recommended) or [Docker](https://www.docker.com/) (for E2E tests with Keycloak)
+- [Podman](https://podman.io/) (recommended) or [Docker](https://www.docker.com/) (for E2E tests with Keycloak or Apereo CAS)
 
 ### Clone & Build
 
@@ -33,7 +33,8 @@ dotnet test --ignore-exit-code 8
 # With code coverage report
 dotnet test --coverage --coverage-output-format cobertura --ignore-exit-code 8
 
-# E2E tests (requires Keycloak — see .devcontainer/)
+# E2E tests (requires Keycloak or Apereo CAS — see .devcontainer/)
+# scripts/setup.sh walks through the setup; scripts/setup.sh --check verifies it
 cd e2e
 bun install --frozen-lockfile
 # On Linux, add --with-deps to also install the system libraries Chromium needs.

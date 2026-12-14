@@ -27,3 +27,23 @@ services:
         source: ${LOCAL_WORKSPACE_FOLDER:-..}/.devcontainer/.secrets/key.pem
         target: /run/secrets/key.pem
         read_only: true
+
+  cas:
+    secrets: []
+    volumes:
+      - type: bind
+        source: ${LOCAL_WORKSPACE_FOLDER:-..}/.devcontainer/cas/config/cas.properties
+        target: /etc/cas/config/cas.properties
+        read_only: true
+      - type: bind
+        source: ${LOCAL_WORKSPACE_FOLDER:-..}/.devcontainer/cas/services
+        target: /etc/cas/services
+        read_only: true
+      - type: bind
+        source: ${LOCAL_WORKSPACE_FOLDER:-..}/.devcontainer/.secrets/cert.pem
+        target: /run/secrets/cert.pem
+        read_only: true
+      - type: bind
+        source: ${LOCAL_WORKSPACE_FOLDER:-..}/.devcontainer/.secrets/key.pem
+        target: /run/secrets/key.pem
+        read_only: true

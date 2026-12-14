@@ -1,4 +1,4 @@
-# Dev Containers for .NET and [Keycloak](https://www.keycloak.org)
+# Dev Containers for .NET, [Keycloak](https://www.keycloak.org) and [Apereo CAS](https://apereo.github.io/cas/)
 
 ## Requirements
 
@@ -10,20 +10,26 @@
 
 ## Getting Start
 
+`../scripts/setup.sh` walks through the steps below and checks each one;
+`../scripts/setup.sh --check` only checks.
+
 ```sh
 # set up TLS certs in Host. Names under .localhost resolve to loopback, so
 # this does not edit /etc/hosts and does not need sudo.
 mkdir -p .secrets
-mkcert -cert-file .secrets/cert.pem -key-file .secrets/key.pem auth.dev.localhost
+mkcert -cert-file .secrets/cert.pem -key-file .secrets/key.pem auth.dev.localhost cas.dev.localhost
 
 # starting container
 podman compose up -d
+
+# optional: native Apereo CAS as well
+podman compose --profile apereo up -d cas
 
 # run the AspNetCoreSample
 dotnet run --project ../samples/AspNetCoreSample/AspNetCoreSample.csproj
 ```
 
-Names under `.localhost` resolve to loopback on macOS, Windows, and current Linux ([RFC 6761](https://datatracker.ietf.org/doc/html/rfc6761#section-6.3)). Delete existing files in `.secrets` before regenerating a certificate that was issued for `auth.dev.local`.
+Names under `.localhost` resolve to loopback on macOS, Windows, and current Linux ([RFC 6761](https://datatracker.ietf.org/doc/html/rfc6761#section-6.3)). Delete existing files in `.secrets` before regenerating a certificate that was issued for `auth.dev.local`, or for `auth.dev.localhost` alone: Apereo CAS needs `cas.dev.localhost` in it too.
 
 Trust the mkcert CA once per machine. Certificate generation does not run `mkcert -install`.
 
@@ -65,6 +71,7 @@ curl 7.85 and later resolves any name ending in `.localhost` to loopback and ign
 
 - [Keycloak Master Admin Console](https://auth.dev.localhost:8443/admin/master/console)
 - [Keycloak Demo Account Console](https://auth.dev.localhost:8443/realms/demo/account)
+- [Apereo CAS login](https://cas.dev.localhost:8444/cas/login) (profile `apereo`)
 
 ## Credentials
 
@@ -77,3 +84,10 @@ curl 7.85 and later resolves any name ending in `.localhost` to loopback and ign
 
 - Username: `test`
 - Password: `test`
+
+### Apereo CAS user
+
+- Username: `test`
+- Password: `test`
+
+Configured in `cas/config/cas.properties`; `cas/services/` admits the sample apps on `https://localhost:*`.

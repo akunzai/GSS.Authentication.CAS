@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { casServerUrlPattern } from '../support/cas-server';
 import { loginWithCas, verifyHomePageAnonymously, verifyLoginPageSchemes } from '../support/helpers';
 import { LoginPage } from '../support/login-page';
 
@@ -14,10 +15,10 @@ test('login page shows authentication schemes', async ({ page }) => {
   await verifyLoginPageSchemes(page);
 });
 
-test('login page redirects to Keycloak when CAS is selected', async ({ page }) => {
+test('login page redirects to the CAS server when CAS is selected', async ({ page }) => {
   await page.goto(LOGIN_PATH);
   await new LoginPage(page).selectCas();
-  await expect(page).toHaveURL(/auth\.dev\.local/);
+  await expect(page).toHaveURL(casServerUrlPattern());
 });
 
 test('full login flow with CAS shows user info', async ({ page, baseURL }) => {

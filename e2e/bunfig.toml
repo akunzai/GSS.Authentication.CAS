@@ -3,3 +3,15 @@ minimumReleaseAge = 86400
 
 [run]
 bun = true
+
+[fmt]
+singleQuote = true
+printWidth = 100
+sortPackageJson = false
+
+[lint]
+ignorePatterns = ["playwright-report/", "test-results/"]
+
+[lint.categories]
+correctness = "error"
+suspicious = "warn"

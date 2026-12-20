@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { loginWithCas, verifyHomePageAnonymously, verifyLoginPageSchemes } from '../support/helpers';
+import {
+  loginWithCas,
+  verifyHomePageAnonymously,
+  verifyLoginPageSchemes,
+} from '../support/helpers';
 import { LoginPage } from '../support/login-page';
 
 const LOGIN_PATH = '/Account/Login';

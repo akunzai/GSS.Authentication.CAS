@@ -8,10 +8,10 @@ export function Home(): React.JSX.Element {
   const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
-    void userManager.getUser().then((nextUser) => {
-      // oxlint-disable-next-line react/set-state-in-effect
+    void (async () => {
+      const nextUser = await userManager.getUser();
       setUser(nextUser);
-    });
+    })();
   }, [userManager]);
 
   const authenticated = !!user;

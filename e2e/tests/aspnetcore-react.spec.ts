@@ -1,5 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
-import { loginWithCas, verifyHomePageAnonymously, verifyLoginPageSchemes } from '../support/helpers';
+import {
+  loginWithCas,
+  verifyHomePageAnonymously,
+  verifyLoginPageSchemes,
+} from '../support/helpers';
 
 const LOGIN_PATH = '/login';
 
@@ -7,13 +11,19 @@ const LOGIN_PATH = '/login';
 async function waitForSpaProxy(page: Page): Promise<void> {
   await page
     .waitForFunction(
-      () => !document.title.includes('SPA proxy launch page') && !document.body.innerText.includes('Launching the SPA proxy'),
+      () =>
+        !document.title.includes('SPA proxy launch page') &&
+        !document.body.innerText.includes('Launching the SPA proxy'),
       { timeout: 60000 },
     )
-    .catch((error: unknown) => console.warn(`Warning: waitForSpaProxy timed out or failed: ${String(error)}`));
+    .catch((error: unknown) =>
+      console.warn(`Warning: waitForSpaProxy timed out or failed: ${String(error)}`),
+    );
   await page
     .waitForSelector('#root > *', { state: 'visible', timeout: 30000 })
-    .catch((error: unknown) => console.warn(`Warning: waitForSpaProxy timed out or failed: ${String(error)}`));
+    .catch((error: unknown) =>
+      console.warn(`Warning: waitForSpaProxy timed out or failed: ${String(error)}`),
+    );
 }
 
 async function gotoHome(page: Page): Promise<void> {
@@ -115,7 +125,9 @@ test('logout returns to anonymous state', async ({ page, baseURL }) => {
 
   await page.getByRole('button', { name: 'Logout' }).click();
 
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Hello, anonymous', { timeout: 30000 });
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Hello, anonymous', {
+    timeout: 30000,
+  });
 });
 
 test('authenticated user stays logged in after navigation', async ({ page, baseURL }) => {

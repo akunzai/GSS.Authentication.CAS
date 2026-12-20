@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { loginWithCas, verifyHomePageAnonymously, verifyLoginPageSchemes } from '../support/helpers';
+import {
+  loginWithCas,
+  verifyHomePageAnonymously,
+  verifyLoginPageSchemes,
+} from '../support/helpers';
 import { LoginPage } from '../support/login-page';
 
 const LOGIN_PATH = '/Account/Login';
@@ -68,12 +72,14 @@ test('authenticated user can logout', async ({ page, baseURL }) => {
   // Blazor redirects to either the login page or the anonymous home page after logout.
   const headingText = (await page.getByRole('heading', { level: 1 }).textContent()) ?? '';
   expect(
-    headingText.includes('Choose an authentication scheme') || headingText.includes('Hello, anonymous'),
+    headingText.includes('Choose an authentication scheme') ||
+      headingText.includes('Hello, anonymous'),
     `Expected login page or anonymous home page, but got: ${headingText}`,
   ).toBe(true);
 
   const loginVisible =
-    (await page.getByRole('link', { name: 'Login' }).isVisible()) || (await page.getByText('CAS').isVisible());
+    (await page.getByRole('link', { name: 'Login' }).isVisible()) ||
+    (await page.getByText('CAS').isVisible());
   expect(loginVisible, 'Login option should be visible after logout').toBe(true);
 });
 

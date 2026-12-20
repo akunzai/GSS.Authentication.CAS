@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
-    "check": "bun check"
+    "check": "bun check",
+    "lint": "bun lint --no-script && bun fmt --check",
+    "fmt": "bun fmt"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

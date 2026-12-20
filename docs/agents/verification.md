@@ -46,6 +46,7 @@ build is wrong.
 | Release build, zero warnings (`TreatWarningsAsErrors`) | `dotnet build -c Release` |
 | Coverage report | `dotnet test --coverage --coverage-output-format cobertura --ignore-exit-code 8` |
 | React sample client | `bun run lint && bun run build` in `samples/AspNetCoreReactSample/ClientApp` |
+| E2E type check and lint | `bun run check && bun run lint` in `e2e` |
 | OWIN targets (`net48`) | `cd owin && msbuild -noLogo -verbosity:minimal -restore` — Windows + MSBuild only |
 | Browser E2E environment ready | `scripts/setup.sh --check` — non-interactive; lists what is missing and exits non-zero |
 | Browser E2E | See Browser E2E below; the suite needs a CAS server and a sample app already listening |

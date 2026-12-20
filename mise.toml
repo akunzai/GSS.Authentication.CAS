@@ -12,4 +12,4 @@
 # - net462/net48 (OWIN) require Windows + MSBuild and are out of mise's scope.
 [tools]
 dotnet = ["11", { version = "10.0.14", runtime = "aspnetcore" }]
-bun = "1.4"
+bun = "1.5"

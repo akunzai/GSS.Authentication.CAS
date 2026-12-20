@@ -6,10 +6,10 @@ export function Login(): React.JSX.Element {
   const [schemes, setSchemes] = useState<string[]>([]);
 
   useEffect(() => {
-    void userManager.getAuthenticationSchemes().then((nextSchemes) => {
-      // oxlint-disable-next-line react/set-state-in-effect
+    void (async () => {
+      const nextSchemes = await userManager.getAuthenticationSchemes();
       setSchemes(nextSchemes);
-    });
+    })();
   }, [userManager]);
 
   return (

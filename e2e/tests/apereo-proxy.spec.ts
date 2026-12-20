@@ -7,7 +7,10 @@ const PROTOCOL_VERSION = Number(process.env.CAS_PROTOCOL_VERSION || '3');
 
 test.skip(PROTOCOL_VERSION < 2, 'CAS 1.0 has no proxy tickets');
 
-test('a Proxy Granting Ticket buys a Proxy Ticket that validates as the user', async ({ page, baseURL }) => {
+test('a Proxy Granting Ticket buys a Proxy Ticket that validates as the user', async ({
+  page,
+  baseURL,
+}) => {
   await page.goto('/Account/Login');
   expect(await loginWithCas(page, baseURL!)).toBe(true);
 
@@ -17,5 +20,7 @@ test('a Proxy Granting Ticket buys a Proxy Ticket that validates as the user', a
   await expect(page.getByTestId('proxy-error')).toHaveCount(0);
   await expect(page.getByTestId('proxy-principal')).toHaveText(TEST_USERNAME);
   // The proxy chain names the callback CAS delivered the Proxy Granting Ticket to.
-  await expect(page.getByTestId('proxy-chain')).toHaveText([`${new URL(baseURL!).origin}/proxy-callback-cas`]);
+  await expect(page.getByTestId('proxy-chain')).toHaveText([
+    `${new URL(baseURL!).origin}/proxy-callback-cas`,
+  ]);
 });

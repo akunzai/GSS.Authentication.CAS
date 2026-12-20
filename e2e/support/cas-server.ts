@@ -20,7 +20,7 @@ export function casServerUrlBase(): string {
 
 /** The CAS server of the running project; Keycloak unless the project says otherwise. */
 export function currentCasServer(): CasServer {
-  return (test.info().project.metadata?.casServer as CasServer | undefined) ?? 'keycloak';
+  return test.info().project.metadata?.casServer === 'apereo' ? 'apereo' : 'keycloak';
 }
 
 /** Matches a URL on the current project's CAS server. */

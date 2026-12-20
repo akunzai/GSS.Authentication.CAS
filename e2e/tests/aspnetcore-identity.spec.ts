@@ -27,7 +27,9 @@ test('external login with CAS redirects to Keycloak', async ({ page }) => {
 test('register page is accessible', async ({ page }) => {
   await page.goto('/Identity/Account/Register');
 
-  await expect(page.getByRole('heading', { name: 'Register', exact: true })).toContainText('Register');
+  await expect(page.getByRole('heading', { name: 'Register', exact: true })).toContainText(
+    'Register',
+  );
   await expect(page.locator('#Input_Email')).toBeVisible();
   await expect(page.locator('#Input_Password')).toBeVisible();
 });

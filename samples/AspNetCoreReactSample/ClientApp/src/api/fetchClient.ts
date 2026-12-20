@@ -44,8 +44,10 @@ export async function fetchJson<T>(
 
   const text = await response.text();
   if (!text) {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
     return null as T;
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
   return JSON.parse(text) as T;
 }

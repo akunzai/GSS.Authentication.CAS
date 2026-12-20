@@ -9,3 +9,14 @@ singleQuote = true
 printWidth = 100
 sortPackageJson = false
 ignorePatterns = ["dist"]
+
+[lint]
+ignorePatterns = ["dist"]
+
+[lint.categories]
+correctness = "error"
+suspicious = "warn"
+
+[lint.rules]
+"react/react-in-jsx-scope" = "off"
+"import/no-unassigned-import" = ["warn", { allow = ["**/*.css"] }]

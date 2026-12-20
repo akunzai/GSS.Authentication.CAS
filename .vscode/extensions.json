@@ -2,6 +2,6 @@
   "recommendations": [
     "mhutchie.git-graph",
     "ms-dotnettools.csdevkit",
-    "oxc.oxc-vscode"
+    "oven.bun-vscode"
   ]
 }

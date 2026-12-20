@@ -25,15 +25,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install Bun via GitHub CLI
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download -R oven-sh/bun -p "bun-linux-x64.zip" -D /tmp
-          unzip -q /tmp/bun-linux-x64.zip -d /tmp
-          sudo mv /tmp/bun-linux-x64/bun /usr/local/bin/bun
-          rm -rf /tmp/bun*
-          bun --version
+      - name: Set up Bun (from mise.toml)
+        uses: jdx/mise-action@v5
+        with:
+          install_args: bun
 
       - name: Cache Bun dependencies
         uses: actions/cache@v6

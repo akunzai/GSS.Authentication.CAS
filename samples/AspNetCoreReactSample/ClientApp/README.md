@@ -16,11 +16,11 @@ bun run start
 # build the project in production mode. The build artifacts will be stored in the `dist/` directory
 bun run build
 
-# lint (oxlint) and check formatting (bun fmt)
+# lint (bun lint) and check formatting (bun fmt)
 bun run lint
 
 # write formatting changes (bun fmt)
 bun run fmt
 ```
 
-`bun check` checks types before Vite builds the client. Bun also runs the Vite dev server and HTTPS setup scripts. Formatting options live in `bunfig.toml`; Oxlint keeps its `.oxlintrc.json` configuration.
+`bun check` checks types before Vite builds the client. Bun also runs the Vite dev server and HTTPS setup scripts. Formatting and linting options live in `bunfig.toml`.

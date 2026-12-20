@@ -5,10 +5,12 @@ export class LoginPage {
   readonly casButton: Locator;
   readonly openIdConnectButton: Locator;
 
-  constructor(private readonly page: Page) {
+  constructor(page: Page) {
     this.heading = page.getByRole('heading', { level: 1 });
     this.casButton = page.locator('button, a').getByText('CAS', { exact: true });
-    this.openIdConnectButton = page.locator('button, a').getByText('OpenIdConnect', { exact: true });
+    this.openIdConnectButton = page
+      .locator('button, a')
+      .getByText('OpenIdConnect', { exact: true });
   }
 
   async selectCas(): Promise<void> {

@@ -252,6 +252,11 @@ jobs:
         run: bun run check
         working-directory: e2e
 
+      - name: Lint e2e tests
+        if: steps.check.outputs.run == 'true'
+        run: bun run lint
+        working-directory: e2e
+
       - name: Install React ClientApp dependencies
         if: steps.check.outputs.run == 'true' && matrix.name == 'React'
         run: bun install --frozen-lockfile

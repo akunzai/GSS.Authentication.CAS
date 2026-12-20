@@ -24,7 +24,9 @@ export async function loginWithCas(page: Page, baseURL: string): Promise<boolean
 }
 
 export async function verifyHomePageAnonymously(page: Page): Promise<void> {
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Hello, anonymous', { timeout: 30000 });
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Hello, anonymous', {
+    timeout: 30000,
+  });
   await expect(page.getByRole('link', { name: 'Login' })).toBeVisible({ timeout: 30000 });
 }
 

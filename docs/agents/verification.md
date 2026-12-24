@@ -51,6 +51,10 @@ build is wrong.
 | Browser E2E environment ready | `scripts/setup.sh --check` — non-interactive; lists what is missing and exits non-zero |
 | Browser E2E | See Browser E2E below; the suite needs a CAS server and a sample app already listening |
 
+`cd owin && msbuild -noLogo -verbosity:minimal -restore` runs only on Windows; run it on
+a Windows machine or the `Build OWIN` CI job, not on whatever the
+agent happens to be on.
+
 **A flaky test gets its cause fixed.** A sleep, a retry until green, or a
 skip only hides it. Where the cause cannot be found, delete the test and say
 why in the request, so the gap is on the record rather than in the suite.
